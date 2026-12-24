@@ -1,0 +1,113 @@
+name: Haftalık Hikaye Yayını
+
+on:
+  schedule:
+    - cron: '10 7 * * 2'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Deneme modu (canlıya yazmaz, Issue yorumlamaz)'
+        required: false
+        type: boolean
+        default: false
+      force_same_week:
+        description: 'Aynı hafta korumasını yoksay'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: haftalik-yayin
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  haftalik-yayin:
+    name: Haftalık v2 katalog yayını
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Depoyu kısmi ve seyrek indir (ses ve v1 hikayeleri hariç)
+        uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/content/audio/
+            !/content/stories/
+
+      - name: Node.js 20 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Bağımlılıkları yükle
+        run: npm ci
+
+      - name: ffprobe hazır mı kontrol et
+        run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+
+      - name: Git kullanıcı bilgisini ayarla
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Seçilecek hikayelerin ses ve timing dosyalarını indir
+        id: select
+        env:
+          FORCE_SAME_WEEK: ${{ inputs.force_same_week }}
+        run: |
+          ARGS="--select-only"
+          if [ "$FORCE_SAME_WEEK" = "true" ]; then
+            ARGS="$ARGS --force-same-week"
+          fi
+          SELECTION=$(node pipeline/otomasyon/haftalik-yayin.mjs $ARGS)
+          echo "Seçim: $SELECTION"
+          readarray -t EXTRA < <(node -e '
+            const d = JSON.parse(process.argv[1]);
+            for (const p of d.audioPatterns || []) console.log(p);
+          ' "$SELECTION")
+          if [ "${#EXTRA[@]}" -gt 0 ]; then
+            git sparse-checkout set --no-cone '/*' '!/content/audio/' '!/content/stories/' "${EXTRA[@]}"
+          fi
+
+      - name: Haftalık yayını çalıştır
+        id: publish
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          FORCE_SAME_WEEK: ${{ inputs.force_same_week }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -- --branch "$BRANCH"
+          if [ "$DRY_RUN" = "true" ]; then
+            set -- "$@" --dry-run
+          fi
+          if [ "$FORCE_SAME_WEEK" = "true" ]; then
+            set -- "$@" --force-same-week
+          fi
+          node pipeline/otomasyon/haftalik-yayin.mjs "$@"
+
+      - name: Haftalık raporu Issue üzerine yaz
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.dry_run != true)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISH_OUTCOME: ${{ steps.publish.outcome }}
+        run: |
+          if [ "$PUBLISH_OUTCOME" != "success" ] && [ ! -f qa/otomasyon/last-publish-report.json ]; then
+            node pipeline/otomasyon/rapor-issue.mjs \
+              --title "Lymia Haftalık Rapor" \
+              --error "Yayın adımı rapor üretemeden durdu (durum: $PUBLISH_OUTCOME)."
+          else
+            node pipeline/otomasyon/rapor-issue.mjs \
+              --title "Lymia Haftalık Rapor" \
+              --report qa/otomasyon/last-publish-report.json
+          fi

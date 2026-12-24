@@ -1,0 +1,45 @@
+{
+  "updatedAt": "2026-12-24T12:02:11.857Z",
+  "active": {
+    "id": "st-0374",
+    "candidateTitle": "The Snowman",
+    "candidate": {
+      "title": "The Snowman",
+      "work": "Nye Eventyr og Historier: Sneemanden (The Snowman)",
+      "author": "Hans Christian Andersen",
+      "year": 1861,
+      "sourceUrl": "https://www.gutenberg.org/ebooks/1597",
+      "genre": "classic",
+      "episode": "Soğuk bir kış gününde çocukların bahçeye yaptığı kardan adam, avluda oturan yaşlı köpekle sohbet ederek dünyayı, güneşi ve ayı tanır. Evin penceresinden içeride parlayan siyah demir sobayı görünce ona büyük bir hayranlık ve özlem duyar; köpek ona ateşin tehlikesini anlatsa da kardan adam sobayı izlemekten vazgeçmez. Kış bitip ılık bahar gelince kardan adam sessizce erir ve yerinde çocukların onu ayakta tutmak için içine yerleştirdiği eski bir soba maşası kalır; köpek kardan adamın sobaya neden bu kadar bağlandığını o an anlar.",
+      "names": [],
+      "keyTerms": [
+        "snowman",
+        "stove",
+        "frost",
+        "yard",
+        "poker"
+      ],
+      "fourPlus": "Hüzünlü ama sakin ve şiirsel masal sonu korunur; erime korkutucu değildir. Frozen filmine özgü hiçbir isim veya ifade ('Olaf', 'Elsa', 'build a snowman') kullanılmaz. 4+ uygun."
+    },
+    "stage": "selected",
+    "gateRounds": 0,
+    "reviewRounds": 0,
+    "coverStatus": "pending",
+    "audioStatus": "pending",
+    "lastError": "Kota doldu: Gemini HTTP 429: tüm sağlayıcılar kotayı tüketti (quota)",
+    "startedAt": "2026-12-24T11:57:31.979Z",
+    "updatedAt": "2026-12-24T12:02:11.842Z"
+  },
+  "completed": [],
+  "eliminated": [
+    {
+      "id": "st-0373",
+      "title": "Dick Whittington and His Cat",
+      "reason": "3 kapı düzeltme turunda geçemedi (2_detectors, 4_profile, 4c_core_coverage)",
+      "gateRounds": 4,
+      "reviewRounds": 0,
+      "eliminatedAt": "2026-12-24T11:57:31.976Z"
+    }
+  ],
+  "skipped": []
+}

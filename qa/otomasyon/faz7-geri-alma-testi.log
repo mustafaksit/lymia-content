@@ -1,0 +1,10 @@
+=== Başlangıç durumu (test/rollback-verify) ===
+v2 contentVersion: 26 stories: 250
+=== 1) Test dalında 7 hikaye yayın simülasyonu (--no-push --no-cdn-verify) ===
+[published] hafta=2026-W52 | sürüm=26->27 | yayın=7 | kalan=0 | cdn=Atlandı (--no-push/--no-cdn-verify)
+yayın sonrası v2 contentVersion: 27 stories: 257 kuyruk lastPublishedWeek: 2026-W52 hazır: 0 yayında: 7
+=== 2) Geri alma (geri-al.mjs --no-push) ===
+Geri alma tamamlandı: st-0324, st-0325, st-0326, st-0327, st-0331, st-0337, st-0344 | contentVersion 27 -> 28 | lastPublishedWeek=null
+geri alma sonrası v2 contentVersion: 28 stories: 250 kuyruk lastPublishedWeek: null hazır: 7 yayında: 0
+=== 3) v1 katalog sıfır fark kontrolü ===
+SONUÇ: Geri alma testi geçti — contentVersion 26 -> 27 -> 28 (asla geri gitmedi), 7 hikaye kuyruğa hazır olarak döndü, v1 katalog 0 bayt değişti.

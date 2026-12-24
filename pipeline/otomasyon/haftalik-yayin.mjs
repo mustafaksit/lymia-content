@@ -1,0 +1,709 @@
+#!/usr/bin/env node
+/**
+ * Haftalık otomatik hikaye yayın betiği (v2 katalog).
+ *
+ * Kullanım:
+ *   node pipeline/otomasyon/haftalik-yayin.mjs [bayraklar]
+ *
+ * Bayraklar:
+ *   --dry-run                  Canlı dosyaları değiştirmez, tüm kontrolleri yapıp rapor yazar
+ *   --count <N>                Yayınlanacak hikaye sayısı (varsayılan: 7)
+ *   --force-same-week          Aynı hafta korumasını yoksay
+ *   --no-push                  Commit/push/CDN doğrulaması yapmadan yerel dosyaları günceller
+ *   --no-cdn-verify            Push sonrası CDN purge/doğrulamasını atlar
+ *   --verify-timeout-sec <N>   Canlı CDN doğrulama zaman aşımı (varsayılan: 1800 sn)
+ *   --poll-interval-sec <N>    CDN kontrol aralığı (varsayılan: 15 sn)
+ *   --branch <dal>             Hedef git dalı (varsayılan: main)
+ *   --issue-title <başlık>     Rapor Issue başlığı (varsayılan: "Lymia Haftalık Rapor")
+ *   --ids <st-XXXX,st-YYYY>    Belirli hikaye ID'lerini seç (test için)
+ *   --select-only              Sadece hafta kontrolü + seçim yapar, JSON çıktı verip çıkar
+ *   --root <dizin>             Çalışma repo kökü (testler için)
+ *   --queue <dosya>            kuyruk.json yolu
+ *   --report <dosya>           Sonuç raporu JSON yolu
+ */
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import * as appSchemas from './app-schemas.mjs';
+import { runRollback } from './geri-al.mjs';
+import {
+  MIN_MP3_BYTES,
+  REQUIRED_LEVELS,
+  buildCatalogEntry,
+  buildCdnUrls,
+  checkSameWeekGuard,
+  detectRepoSlug,
+  hasValidWebpHeader,
+  istanbulNow,
+  selectWeeklyBatch,
+  validateCandidate,
+  verifyCatalogDiff,
+} from './lib-yayin.mjs';
+
+const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function runGit(args, cwd) {
+  return spawnSync('git', args, { cwd, encoding: 'utf8' });
+}
+
+function isGitRepo(cwd) {
+  const res = runGit(['rev-parse', '--is-inside-work-tree'], cwd);
+  return res.status === 0 && res.stdout.trim() === 'true';
+}
+
+function checkV1Untouched(cwd) {
+  if (!isGitRepo(cwd)) return { ok: true, diff: '' };
+  const diff = runGit(['diff', '--', 'content/index.json', 'content/stories'], cwd);
+  const status = runGit(['status', '--porcelain', '--', 'content/index.json', 'content/stories'], cwd);
+  const combined = ((diff.stdout ?? '') + (status.stdout ?? '')).trim();
+  return { ok: combined.length === 0, diff: combined };
+}
+
+function saveReport(reportPath, data) {
+  if (!reportPath) return;
+  mkdirSync(path.dirname(reportPath), { recursive: true });
+  writeFileSync(reportPath, JSON.stringify(data, null, 2) + '\n');
+}
+
+function countRemaining(queueStories, justPublishedIds = []) {
+  const pubSet = new Set(justPublishedIds);
+  let ready = 0;
+  let pendingCover = 0;
+  const rejected = [];
+  for (const s of queueStories) {
+    if (pubSet.has(s.id)) continue;
+    if (s.status === 'hazır') ready += 1;
+    else if (s.status === 'kapak bekliyor') pendingCover += 1;
+    else if (s.status === 'elendi') rejected.push({ id: s.id, title: s.title, reason: s.reason ?? 'elendi' });
+  }
+  return { ready, pendingCover, rejected };
+}
+
+function collectPublishAssetPaths(validatedCandidates) {
+  const paths = ['content/v2/index.json'];
+  for (const v of validatedCandidates) {
+    paths.push(`content/v2/stories/${v.id}.json`);
+    paths.push(`content/v2/${v.coverRelPath}`);
+    for (const lvl of REQUIRED_LEVELS) {
+      const lv = v.story.levels[lvl];
+      paths.push(`content/${lv.audio}`);
+      paths.push(`content/${lv.wordTimings}`);
+    }
+  }
+  return [...new Set(paths)];
+}
+
+async function purgeAssets(cdn, paths, fetchImpl) {
+  const results = [];
+  for (const p of paths) {
+    try {
+      const res = await fetchImpl(cdn.purge(p), { cache: 'no-store' });
+      results.push({ path: p, status: res.status });
+    } catch (err) {
+      results.push({ path: p, status: 0, error: err.message });
+    }
+  }
+  return results;
+}
+
+async function verifyRemoteMp3(url, fetchImpl) {
+  try {
+    const head = await fetchImpl(url, { method: 'HEAD', cache: 'no-store' });
+    if (head.ok) {
+      const cl = Number(head.headers.get('content-length') ?? '0');
+      if (cl > MIN_MP3_BYTES) return { ok: true, bytes: cl };
+    }
+  } catch {
+    // HEAD başarısızsa GET ile dene
+  }
+  const res = await fetchImpl(url, { cache: 'no-store' });
+  if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
+  const ab = await res.arrayBuffer();
+  if (ab.byteLength <= MIN_MP3_BYTES) {
+    return { ok: false, reason: `MP3 çok küçük (${ab.byteLength} bayt)` };
+  }
+  return { ok: true, bytes: ab.byteLength };
+}
+
+/**
+ * Verilen URL tabanında (raw veya jsDelivr) yeni contentVersion ve tüm yeni hikaye varlıklarını doğrular.
+ * Dönen state: 'ok' | 'stale' | 'corrupt' | 'unreachable'
+ */
+export async function verifyRemoteRelease(baseUrlFn, expectedVersion, validatedCandidates, fetchImpl = globalThis.fetch) {
+  let idxRes;
+  try {
+    idxRes = await fetchImpl(baseUrlFn('content/v2/index.json'), { cache: 'no-store' });
+  } catch (err) {
+    return { state: 'unreachable', reason: `index.json erişilemedi: ${err.message}` };
+  }
+  if (!idxRes.ok) {
+    return { state: 'unreachable', reason: `index.json HTTP ${idxRes.status}` };
+  }
+
+  let idx;
+  try {
+    idx = await idxRes.json();
+  } catch (err) {
+    return { state: 'corrupt', reason: `index.json parse hatası: ${err.message}` };
+  }
+
+  if (typeof idx?.contentVersion !== 'number' || idx.contentVersion < expectedVersion) {
+    return { state: 'stale', version: idx?.contentVersion ?? null };
+  }
+
+  if (!appSchemas.safeParseIndex(idx)) {
+    return { state: 'corrupt', reason: 'Canlı index.json uygulama şemasından geçmedi' };
+  }
+
+  const byId = new Map(idx.stories.map((s) => [s.id, s]));
+  for (const v of validatedCandidates) {
+    const entry = byId.get(v.id);
+    if (!entry) {
+      return { state: 'corrupt', reason: `Canlı index.json içinde hikaye eksik: ${v.id}` };
+    }
+
+    // Hikaye JSON
+    const stRes = await fetchImpl(baseUrlFn(`content/v2/stories/${v.id}.json`), { cache: 'no-store' });
+    if (!stRes.ok) {
+      return { state: 'corrupt', reason: `Hikaye JSON HTTP ${stRes.status}: ${v.id}` };
+    }
+    let stJson;
+    try {
+      stJson = await stRes.json();
+    } catch {
+      return { state: 'corrupt', reason: `Hikaye JSON bozuk: ${v.id}` };
+    }
+    if (!appSchemas.safeParseStory(stJson)) {
+      return { state: 'corrupt', reason: `Canlı hikaye şema hatası: ${v.id}` };
+    }
+
+    // Kapak WebP
+    const covRes = await fetchImpl(baseUrlFn(`content/v2/${entry.cover}`), { cache: 'no-store' });
+    if (!covRes.ok) {
+      return { state: 'corrupt', reason: `Kapak HTTP ${covRes.status}: ${entry.cover}` };
+    }
+    const covBuf = Buffer.from(await covRes.arrayBuffer());
+    if (covBuf.length === 0 || !hasValidWebpHeader(covBuf)) {
+      return { state: 'corrupt', reason: `Kapak geçersiz WebP: ${entry.cover}` };
+    }
+
+    // 5 seviye MP3 + timings
+    for (const lvl of REQUIRED_LEVELS) {
+      const lv = stJson.levels[lvl];
+      if (!lv) {
+        return { state: 'corrupt', reason: `Canlı hikayede seviye eksik: ${v.id}/${lvl}` };
+      }
+      const mp3Check = await verifyRemoteMp3(baseUrlFn(`content/${lv.audio}`), fetchImpl);
+      if (!mp3Check.ok) {
+        return { state: 'corrupt', reason: `MP3 hatası (${v.id}/${lvl}): ${mp3Check.reason}` };
+      }
+      const timRes = await fetchImpl(baseUrlFn(`content/${lv.wordTimings}`), { cache: 'no-store' });
+      if (!timRes.ok) {
+        return { state: 'corrupt', reason: `Timings HTTP ${timRes.status}: ${v.id}/${lvl}` };
+      }
+      try {
+        const timJson = await timRes.json();
+        if (!Array.isArray(timJson) || timJson.length === 0) {
+          return { state: 'corrupt', reason: `Timings boş veya geçersiz: ${v.id}/${lvl}` };
+        }
+      } catch {
+        return { state: 'corrupt', reason: `Timings JSON bozuk: ${v.id}/${lvl}` };
+      }
+    }
+  }
+
+  return { state: 'ok', version: idx.contentVersion };
+}
+
+export async function runWeeklyPublish(opts = {}) {
+  const {
+    rootDir = DEFAULT_ROOT,
+    queuePath = null,
+    reportPath = null,
+    dryRun = false,
+    count = 7,
+    forceSameWeek = false,
+    noPush = false,
+    noCdnVerify = false,
+    verifyTimeoutSec = 1800,
+    pollIntervalSec = 15,
+    branch = 'main',
+    issueTitle = 'Lymia Haftalık Rapor',
+    ids = null,
+    strict = true,
+    selectOnly = false,
+    nowDate = new Date(),
+    fetchImpl = globalThis.fetch,
+    checkAudioFiles = true,
+    checkFfprobe = true,
+  } = opts;
+
+  const qPath = queuePath || path.join(rootDir, 'pipeline', 'otomasyon', 'kuyruk.json');
+  const rPath = reportPath || path.join(rootDir, 'qa', 'otomasyon', 'last-publish-report.json');
+  const indexPath = path.join(rootDir, 'content', 'v2', 'index.json');
+  const now = istanbulNow(nowDate);
+
+  if (!existsSync(qPath)) {
+    throw new Error(`Kuyruk dosyası bulunamadı: ${qPath} (önce kuyruk-olustur.mjs çalıştırılmalı)`);
+  }
+  if (!existsSync(indexPath)) {
+    throw new Error(`Katalog index dosyası bulunamadı: ${indexPath}`);
+  }
+
+  const queue = JSON.parse(readFileSync(qPath, 'utf8'));
+  const oldIndex = JSON.parse(readFileSync(indexPath, 'utf8'));
+  const oldIndexIds = new Set(oldIndex.stories.map((s) => s.id));
+
+  // Adım 1: Aynı hafta koruması
+  const guard = checkSameWeekGuard(queue, now.weekKey, forceSameWeek);
+  if (guard.blocked) {
+    const rem = countRemaining(queue.stories);
+    const report = {
+      status: 'skipped_same_week',
+      dryRun,
+      weekKey: now.weekKey,
+      date: now.date,
+      timestamp: now.iso,
+      issueTitle,
+      oldContentVersion: oldIndex.contentVersion,
+      newContentVersion: oldIndex.contentVersion,
+      publishedStories: [],
+      rejectedStories: rem.rejected,
+      cdnStatus: 'Atlandı (aynı hafta)',
+      remainingReady: rem.ready,
+      remainingPendingCover: rem.pendingCover,
+      weeksRemaining: Math.floor(rem.ready / Math.max(1, count)),
+      stockLowWarning: rem.ready < 14,
+      userActionRequired: 'Yok',
+      message: guard.reason,
+    };
+    if (!selectOnly) saveReport(rPath, report);
+    return { exitCode: 0, report, selectedIds: [] };
+  }
+
+  // Adım 2: Haftalık seçki
+  let selectedCandidates;
+  if (Array.isArray(ids) && ids.length > 0) {
+    const byId = new Map(queue.stories.map((s) => [s.id, s]));
+    selectedCandidates = ids.map((id) => byId.get(id) ?? { id, title: id, genre: 'classic', author: null, cover: null, status: 'hazır' });
+  } else {
+    const readyStories = queue.stories.filter((s) => s.status === 'hazır' && !oldIndexIds.has(s.id));
+    if (readyStories.length === 0) {
+      const rem = countRemaining(queue.stories);
+      const report = {
+        status: 'no_ready_stories',
+        dryRun,
+        weekKey: now.weekKey,
+        date: now.date,
+        timestamp: now.iso,
+        issueTitle,
+        oldContentVersion: oldIndex.contentVersion,
+        newContentVersion: oldIndex.contentVersion,
+        publishedStories: [],
+        rejectedStories: rem.rejected,
+        cdnStatus: 'Yayın yapılmadı (hazır hikaye yok)',
+        remainingReady: 0,
+        remainingPendingCover: rem.pendingCover,
+        weeksRemaining: 0,
+        stockLowWarning: true,
+        userActionRequired:
+          rem.pendingCover > 0
+            ? `${rem.pendingCover} hikaye kapak bekliyor; kapak üretimi veya yeni stok gerekiyor.`
+            : 'Yeni hikaye stoğu üretilmesi gerekiyor.',
+        message: 'Yayına hazır hikaye bulunamadı.',
+      };
+      if (!selectOnly) saveReport(rPath, report);
+      return { exitCode: 0, report, selectedIds: [] };
+    }
+    selectedCandidates = selectWeeklyBatch(readyStories, count);
+  }
+
+  const selectedIds = selectedCandidates.map((s) => s.id);
+  if (selectOnly) {
+    return {
+      exitCode: 0,
+      selectedIds,
+      weekKey: now.weekKey,
+      skipped: false,
+      audioPatterns: selectedIds.map((id) => `/content/audio/*/${id}.*`),
+    };
+  }
+
+  // Adım 3: Aday doğrulama
+  const validated = [];
+  const failedCandidates = [];
+  for (const cand of selectedCandidates) {
+    if (oldIndexIds.has(cand.id)) {
+      failedCandidates.push({ id: cand.id, title: cand.title, errors: ['Hikaye zaten content/v2/index.json içinde mevcut'] });
+      continue;
+    }
+    const v = validateCandidate(cand.id, rootDir, appSchemas, {
+      coverRelPath: cand.cover,
+      checkAudioFiles,
+      checkFfprobe,
+    });
+    if (!v.ok) {
+      failedCandidates.push({ id: cand.id, title: cand.title ?? v.story?.title ?? cand.id, errors: v.errors });
+    } else {
+      validated.push({ ...v, queueItem: cand });
+    }
+  }
+
+  if (failedCandidates.length > 0 && (strict || validated.length === 0)) {
+    const rem = countRemaining(queue.stories);
+    const reasonText = failedCandidates
+      .map((f) => `${f.id}: ${f.errors.join(', ')}`)
+      .join(' | ');
+    const report = {
+      status: 'validation_failed',
+      dryRun,
+      weekKey: now.weekKey,
+      date: now.date,
+      timestamp: now.iso,
+      issueTitle,
+      oldContentVersion: oldIndex.contentVersion,
+      newContentVersion: oldIndex.contentVersion,
+      publishedStories: [],
+      failedCandidates,
+      rejectedStories: [
+        ...rem.rejected,
+        ...failedCandidates.map((f) => ({ id: f.id, title: f.title, reason: f.errors[0] })),
+      ],
+      cdnStatus: 'Doğrulama başarısız (canlıya dokunulmadı)',
+      remainingReady: rem.ready,
+      remainingPendingCover: rem.pendingCover,
+      weeksRemaining: Math.floor(rem.ready / Math.max(1, count)),
+      stockLowWarning: rem.ready < 14,
+      userActionRequired: `Bozuk adayları düzelt: ${failedCandidates.map((f) => f.id).join(', ')}`,
+      error: `Aday doğrulama başarısız: ${reasonText}`,
+    };
+    saveReport(rPath, report);
+    return { exitCode: 1, report, selectedIds };
+  }
+
+  // Adım 4: Bellek içi katalog güncellemesi ve diff doğrulaması
+  const publishedIds = validated.map((v) => v.id);
+  const newIndex = structuredClone(oldIndex);
+  let maxOrder = Math.max(0, ...newIndex.stories.map((s) => s.order ?? 0));
+  for (const v of validated) {
+    newIndex.stories.push(buildCatalogEntry(v.story, v.coverRelPath, ++maxOrder));
+  }
+  newIndex.contentVersion = oldIndex.contentVersion + 1;
+  newIndex.updatedAt = now.date;
+
+  const diffCheck = verifyCatalogDiff(oldIndex, newIndex, publishedIds, appSchemas);
+  if (!diffCheck.ok) {
+    const rem = countRemaining(queue.stories);
+    const report = {
+      status: 'error',
+      dryRun,
+      weekKey: now.weekKey,
+      date: now.date,
+      timestamp: now.iso,
+      issueTitle,
+      oldContentVersion: oldIndex.contentVersion,
+      newContentVersion: oldIndex.contentVersion,
+      publishedStories: [],
+      rejectedStories: rem.rejected,
+      cdnStatus: 'Katalog fark kontrolü başarısız (canlıya dokunulmadı)',
+      remainingReady: rem.ready,
+      remainingPendingCover: rem.pendingCover,
+      weeksRemaining: Math.floor(rem.ready / Math.max(1, count)),
+      stockLowWarning: rem.ready < 14,
+      userActionRequired: 'Katalog şemasını incele.',
+      error: `verifyCatalogDiff başarısız: ${diffCheck.errors.join('; ')}`,
+    };
+    saveReport(rPath, report);
+    return { exitCode: 1, report, selectedIds: publishedIds };
+  }
+
+  const v1Check = checkV1Untouched(rootDir);
+  if (!v1Check.ok) {
+    const rem = countRemaining(queue.stories);
+    const report = {
+      status: 'error',
+      dryRun,
+      weekKey: now.weekKey,
+      date: now.date,
+      timestamp: now.iso,
+      issueTitle,
+      oldContentVersion: oldIndex.contentVersion,
+      newContentVersion: oldIndex.contentVersion,
+      publishedStories: [],
+      rejectedStories: rem.rejected,
+      cdnStatus: 'v1 dosyalarında değişiklik tespit edildi',
+      remainingReady: rem.ready,
+      remainingPendingCover: rem.pendingCover,
+      weeksRemaining: Math.floor(rem.ready / Math.max(1, count)),
+      stockLowWarning: rem.ready < 14,
+      userActionRequired: 'v1 içerik farkını temizle.',
+      error: `v1 içerik dosyaları temiz değil: ${v1Check.diff}`,
+    };
+    saveReport(rPath, report);
+    return { exitCode: 1, report, selectedIds: publishedIds };
+  }
+
+  const publishedSummaries = validated.map((v) => ({
+    id: v.id,
+    title: v.story.title,
+    genre: v.story.genre,
+    author: v.queueItem?.author ?? null,
+    cover: v.coverRelPath,
+  }));
+  const remAfter = countRemaining(queue.stories, publishedIds);
+
+  // Adım 5: Dry-run çıkışı (dosyalara dokunmaz)
+  if (dryRun) {
+    const report = {
+      status: 'dry_run_ok',
+      dryRun: true,
+      weekKey: now.weekKey,
+      date: now.date,
+      timestamp: now.iso,
+      issueTitle,
+      oldContentVersion: oldIndex.contentVersion,
+      newContentVersion: newIndex.contentVersion,
+      publishedStories: publishedSummaries,
+      rejectedStories: remAfter.rejected,
+      validation: 'PASS',
+      catalogDiff: 'PASS',
+      v1Untouched: true,
+      cdnStatus: 'Deneme modu (canlıya yazılmadı)',
+      remainingReady: remAfter.ready,
+      remainingPendingCover: remAfter.pendingCover,
+      weeksRemaining: Math.floor(remAfter.ready / Math.max(1, count)),
+      stockLowWarning: remAfter.ready < 14,
+      userActionRequired: remAfter.ready < 14 ? 'Yeni hikaye stoğu üretimi planla.' : 'Yok',
+    };
+    saveReport(rPath, report);
+    return { exitCode: 0, report, selectedIds: publishedIds };
+  }
+
+  // Adım 6: Canlı yazım + kuyruk güncelleme
+  writeFileSync(indexPath, JSON.stringify(newIndex, null, 2) + '\n');
+
+  const pubSet = new Set(publishedIds);
+  const newQueue = {
+    ...queue,
+    updatedAt: now.iso,
+    lastPublishedWeek: now.weekKey,
+    lastPublishedAt: now.iso,
+    stories: queue.stories.map((s) =>
+      pubSet.has(s.id)
+        ? {
+            ...s,
+            status: 'yayında',
+            cover: validated.find((v) => v.id === s.id)?.coverRelPath ?? s.cover,
+            publishedAt: now.iso,
+            publishedWeek: now.weekKey,
+            reason: null,
+          }
+        : s,
+    ),
+  };
+  writeFileSync(qPath, JSON.stringify(newQueue, null, 2) + '\n');
+
+  // v1 hâlâ temiz mi son kontrol
+  const v1Post = checkV1Untouched(rootDir);
+  if (!v1Post.ok) {
+    throw new Error(`Yazım sonrası v1 farkı oluştu: ${v1Post.diff}`);
+  }
+
+  // Git commit + push
+  if (!noPush) {
+    const relQueue = path.relative(rootDir, qPath);
+    const addRes = runGit(['add', 'content/v2/index.json', relQueue], rootDir);
+    if (addRes.status !== 0) {
+      throw new Error(`git add başarısız: ${addRes.stderr}`);
+    }
+    const commitMsg = `content(v2): haftalik yayin +${publishedIds.length} hikaye (${publishedIds.join(', ')}) contentVersion ${newIndex.contentVersion} [${now.weekKey}]`;
+    const commitRes = runGit(['commit', '-m', commitMsg], rootDir);
+    if (commitRes.status !== 0) {
+      throw new Error(`git commit başarısız: ${commitRes.stderr || commitRes.stdout}`);
+    }
+    const pushRes = runGit(['push', 'origin', branch], rootDir);
+    if (pushRes.status !== 0) {
+      throw new Error(`git push başarısız: ${pushRes.stderr || pushRes.stdout}`);
+    }
+  }
+
+  // Adım 7 & 8: jsDelivr purge + canlı CDN doğrulama
+  let status = 'published';
+  let cdnStatus = noPush || noCdnVerify ? 'Atlandı (--no-push/--no-cdn-verify)' : 'Geçti';
+  let finalVersion = newIndex.contentVersion;
+  let errorMsg = null;
+
+  if (!noPush && !noCdnVerify) {
+    const slug = detectRepoSlug(rootDir);
+    const cdn = buildCdnUrls({ ...slug, branch });
+    const assetPaths = collectPublishAssetPaths(validated);
+
+    await purgeAssets(cdn, assetPaths, fetchImpl);
+
+    const deadline = Date.now() + verifyTimeoutSec * 1000;
+    let rawVerified = false;
+    let lastRawState = { state: 'stale' };
+    let lastCdnState = { state: 'stale' };
+    let pollCycle = 0;
+
+    while (true) {
+      pollCycle += 1;
+
+      if (!rawVerified) {
+        lastRawState = await verifyRemoteRelease(cdn.raw, newIndex.contentVersion, validated, fetchImpl);
+        if (lastRawState.state === 'ok') {
+          rawVerified = true;
+        } else if (lastRawState.state === 'corrupt') {
+          // Raw üzerinde bozuk dosya -> otomatik geri alma
+          const rb = await runRollback({
+            rootDir,
+            queuePath: qPath,
+            ids: publishedIds,
+            reason: `canli raw dogrulama hatasi: ${lastRawState.reason}`,
+            branch,
+            noPush,
+            fetchImpl,
+          });
+          status = 'rolled_back';
+          finalVersion = rb.newContentVersion;
+          cdnStatus = `Bozuk dosya tespit edildi, geri alındı (${lastRawState.reason})`;
+          errorMsg = `Canlı raw doğrulama hatası, geri alındı: ${lastRawState.reason}`;
+          break;
+        }
+      }
+
+      lastCdnState = await verifyRemoteRelease(cdn.jsdelivr, newIndex.contentVersion, validated, fetchImpl);
+      if (lastCdnState.state === 'ok') {
+        status = 'published';
+        cdnStatus = `Geçti (jsDelivr v${lastCdnState.version}, ${publishedIds.length} hikaye + kapak + 5 seviye ses/timings doğrulandı)`;
+        break;
+      }
+
+      if (lastCdnState.state === 'corrupt') {
+        // Yeni sürüm jsDelivr'a geldi ama dosya/şema bozuk -> otomatik geri alma
+        const rb = await runRollback({
+          rootDir,
+          queuePath: qPath,
+          ids: publishedIds,
+          reason: `canli CDN bozuk icerik: ${lastCdnState.reason}`,
+          branch,
+          noPush,
+          fetchImpl,
+        });
+        status = 'rolled_back';
+        finalVersion = rb.newContentVersion;
+        cdnStatus = `Bozuk içerik tespit edildi, geri alındı (${lastCdnState.reason})`;
+        errorMsg = `Canlı jsDelivr doğrulama hatası, geri alındı: ${lastCdnState.reason}`;
+        break;
+      }
+
+      if (Date.now() >= deadline) {
+        if (rawVerified && lastCdnState.state === 'stale') {
+          // Yalnızca jsDelivr eski sürümde takılı kaldı, raw sağlam -> GERİ ALMA YAPMA!
+          status = 'published_cdn_delay';
+          cdnStatus = 'Önbellek gecikmesi (raw.githubusercontent.com doğrulandı, jsDelivr bekleniyor)';
+        } else {
+          status = 'error';
+          cdnStatus = `Doğrulama zaman aşımı (raw=${lastRawState.state}, jsDelivr=${lastCdnState.state})`;
+          errorMsg = `Canlı doğrulama zaman aşımı: raw=${lastRawState.state} (${lastRawState.reason ?? ''}), jsDelivr=${lastCdnState.state}`;
+        }
+        break;
+      }
+
+      await sleep(pollIntervalSec * 1000);
+      if (pollCycle % 4 === 0) {
+        await purgeAssets(cdn, assetPaths, fetchImpl);
+      }
+    }
+  }
+
+  const finalRem =
+    status === 'rolled_back'
+      ? countRemaining(JSON.parse(readFileSync(qPath, 'utf8')).stories)
+      : remAfter;
+
+  const report = {
+    status,
+    dryRun: false,
+    weekKey: now.weekKey,
+    date: now.date,
+    timestamp: now.iso,
+    issueTitle,
+    oldContentVersion: oldIndex.contentVersion,
+    newContentVersion: finalVersion,
+    publishedStories: status === 'rolled_back' ? [] : publishedSummaries,
+    rolledBackIds: status === 'rolled_back' ? publishedIds : [],
+    rejectedStories: finalRem.rejected,
+    cdnStatus,
+    remainingReady: finalRem.ready,
+    remainingPendingCover: finalRem.pendingCover,
+    weeksRemaining: Math.floor(finalRem.ready / Math.max(1, count)),
+    stockLowWarning: finalRem.ready < 14,
+    userActionRequired:
+      status === 'rolled_back'
+        ? 'Otomatik geri alma yapıldı; hata günlüğünü incele.'
+        : finalRem.ready < 14
+          ? 'Hazır stok 14 altına düştü, yeni stok üretimi gerekiyor.'
+          : 'Yok',
+    ...(errorMsg ? { error: errorMsg } : {}),
+  };
+
+  saveReport(rPath, report);
+  const exitCode = status === 'rolled_back' || status === 'error' ? 1 : 0;
+  return { exitCode, report, selectedIds: publishedIds };
+}
+
+function parseCli(argv) {
+  const arg = (name) => {
+    const i = argv.indexOf(name);
+    return i !== -1 ? argv[i + 1] : undefined;
+  };
+  return {
+    rootDir: arg('--root') ? path.resolve(arg('--root')) : DEFAULT_ROOT,
+    queuePath: arg('--queue') ? path.resolve(arg('--queue')) : null,
+    reportPath: arg('--report') ? path.resolve(arg('--report')) : null,
+    dryRun: argv.includes('--dry-run'),
+    count: arg('--count') ? Number.parseInt(arg('--count'), 10) : 7,
+    forceSameWeek: argv.includes('--force-same-week'),
+    noPush: argv.includes('--no-push'),
+    noCdnVerify: argv.includes('--no-cdn-verify'),
+    verifyTimeoutSec: arg('--verify-timeout-sec') ? Number.parseInt(arg('--verify-timeout-sec'), 10) : 1800,
+    pollIntervalSec: arg('--poll-interval-sec') ? Number.parseInt(arg('--poll-interval-sec'), 10) : 15,
+    branch: arg('--branch') || 'main',
+    issueTitle: arg('--issue-title') || 'Lymia Haftalık Rapor',
+    ids: arg('--ids') ? arg('--ids').split(',').map((s) => s.trim()).filter(Boolean) : null,
+    strict: !argv.includes('--no-strict'),
+    selectOnly: argv.includes('--select-only'),
+  };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const opts = parseCli(process.argv.slice(2));
+  try {
+    const res = await runWeeklyPublish(opts);
+    if (opts.selectOnly) {
+      console.log(
+        JSON.stringify({
+          skipped: res.selectedIds.length === 0,
+          weekKey: res.weekKey ?? res.report?.weekKey,
+          reason: res.report?.message ?? null,
+          selectedIds: res.selectedIds,
+          audioPatterns: res.audioPatterns ?? [],
+        }),
+      );
+      process.exit(0);
+    }
+    const r = res.report;
+    console.log(
+      `[${r.status}] hafta=${r.weekKey} | sürüm=${r.oldContentVersion}->${r.newContentVersion} | yayın=${r.publishedStories.length} | kalan=${r.remainingReady} | cdn=${r.cdnStatus}`,
+    );
+    if (r.error) console.error(`Hata: ${r.error}`);
+    process.exit(res.exitCode);
+  } catch (err) {
+    console.error(`Haftalık yayın beklenmeyen hata: ${err.message}`);
+    process.exit(1);
+  }
+}

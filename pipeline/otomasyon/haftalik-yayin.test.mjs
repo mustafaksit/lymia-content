@@ -1,0 +1,505 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+
+import * as appSchemas from './app-schemas.mjs';
+import { runRollback } from './geri-al.mjs';
+import { runWeeklyPublish, verifyRemoteRelease } from './haftalik-yayin.mjs';
+import { buildQueue } from './kuyruk-olustur.mjs';
+import {
+  REQUIRED_LEVELS,
+  applyRollbackToCatalog,
+  buildCatalogEntry,
+  checkSameWeekGuard,
+  istanbulNow,
+  selectWeeklyBatch,
+  validateCandidate,
+  verifyCatalogDiff,
+} from './lib-yayin.mjs';
+import { formatIssueComment } from './rapor-issue.mjs';
+
+/** Minimal geçerli WebP başlığı (RIFF....WEBP) içeren küçük buffer. */
+function fakeWebpBuffer(size = 256) {
+  const buf = Buffer.alloc(Math.max(16, size), 0x20);
+  buf.write('RIFF', 0, 'ascii');
+  buf.writeUInt32LE(buf.length - 8, 4);
+  buf.write('WEBP', 8, 'ascii');
+  buf.write('VP8 ', 12, 'ascii');
+  return buf;
+}
+
+/** Geçerli sahte MP3 buffer (>1024B). */
+function fakeMp3Buffer(size = 2048) {
+  return Buffer.alloc(size, 0xff);
+}
+
+/** Geçerli 5 seviyeli hikaye nesnesi üretir. */
+function makeStoryFixture(id, { title = `Story ${id}`, genre = 'adventure' } = {}) {
+  const levels = {};
+  for (const lvl of REQUIRED_LEVELS) {
+    const lc = lvl.toLowerCase();
+    levels[lvl] = {
+      paragraphs: [
+        {
+          sentences: [
+            { text: 'Tom walked down the quiet road.', audioStart: 0.1, audioEnd: 2.1 },
+            { text: 'He found an old wooden key.', audioStart: 2.5, audioEnd: 4.5 },
+          ],
+        },
+      ],
+      audio: `audio/${lc}/${id}.mp3`,
+      wordTimings: `audio/${lc}/${id}.timings.json`,
+      quiz: [
+        { q: 'Who walked?', options: ['Tom', 'Sam', 'Ben'], answer: 0 },
+        { q: 'Where did he walk?', options: ['Hill', 'Road', 'Sea'], answer: 1 },
+        { q: 'What did he find?', options: ['Cup', 'Hat', 'Key'], answer: 2 },
+      ],
+    };
+  }
+  return {
+    id,
+    title,
+    genre,
+    summary: 'Tom finds a wooden key on a quiet road.',
+    coverScene: 'A boy holding a wooden key on a sunlit country lane.',
+    levels,
+  };
+}
+
+/** Bir temp çalışma alanı ve eksiksiz v2 hikaye/kapak/ses dosyaları hazırlar. */
+function createTempWorkspace(storySpecs) {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'lymia-auto-test-'));
+  mkdirSync(path.join(root, 'content/v2/stories'), { recursive: true });
+  mkdirSync(path.join(root, 'content/v2/covers'), { recursive: true });
+  mkdirSync(path.join(root, 'pipeline/otomasyon'), { recursive: true });
+  mkdirSync(path.join(root, 'qa/otomasyon'), { recursive: true });
+  for (const lvl of REQUIRED_LEVELS) {
+    mkdirSync(path.join(root, 'content/audio', lvl.toLowerCase()), { recursive: true });
+  }
+
+  const baseStory = makeStoryFixture('st-0001', { title: 'Existing Story', genre: 'mystery' });
+  const baseCoverBuf = fakeWebpBuffer();
+  const baseHash = crypto.createHash('sha256').update(baseCoverBuf).digest('hex').slice(0, 8);
+  const baseCoverName = `st-0001-${baseHash}.webp`;
+  writeFileSync(path.join(root, 'content/v2/covers', baseCoverName), baseCoverBuf);
+  writeFileSync(path.join(root, 'content/v2/stories/st-0001.json'), JSON.stringify(baseStory, null, 2));
+
+  const index = {
+    schemaVersion: 1,
+    contentVersion: 26,
+    updatedAt: '2026-11-09',
+    adConfig: {
+      adsEnabled: true,
+      nativeEveryNCards: 8,
+      interstitialMinIntervalSec: 180,
+      interstitialDailyCap: 8,
+      interstitialStartAfterStories: 2,
+      rewardedEnabled: true,
+    },
+    stories: [buildCatalogEntry(baseStory, `covers/${baseCoverName}`, 1)],
+  };
+  writeFileSync(path.join(root, 'content/v2/index.json'), JSON.stringify(index, null, 2) + '\n');
+
+  const sources = { series: 'classics', stories: {} };
+
+  for (const spec of storySpecs) {
+    const story = spec.story ?? makeStoryFixture(spec.id, spec);
+    writeFileSync(
+      path.join(root, 'content/v2/stories', `${spec.id}.json`),
+      JSON.stringify(story, null, 2),
+    );
+    sources.stories[spec.id] = { author: spec.author ?? `Author ${spec.id}` };
+
+    if (spec.withCover !== false) {
+      const buf = spec.coverBuf ?? fakeWebpBuffer(spec.coverSize ?? 256);
+      const hash = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 8);
+      const coverName = spec.coverFileName ?? `${spec.id}-${hash}.webp`;
+      writeFileSync(path.join(root, 'content/v2/covers', coverName), buf);
+    }
+
+    if (spec.withAudio !== false) {
+      for (const lvl of REQUIRED_LEVELS) {
+        const lc = lvl.toLowerCase();
+        writeFileSync(
+          path.join(root, 'content/audio', lc, `${spec.id}.mp3`),
+          fakeMp3Buffer(spec.mp3Size ?? 2048),
+        );
+        const words = ['Tom', 'walked', 'down', 'the', 'quiet', 'road', 'He', 'found', 'an', 'old', 'wooden', 'key'];
+        const timings = (spec.badTimings ? words.slice(0, 5) : words).map((w, i) => ({
+          word: w,
+          start: Number((0.1 + i * 0.3).toFixed(3)),
+          end: Number((0.35 + i * 0.3).toFixed(3)),
+        }));
+        writeFileSync(
+          path.join(root, 'content/audio', lc, `${spec.id}.timings.json`),
+          JSON.stringify(timings),
+        );
+      }
+    }
+  }
+
+  writeFileSync(path.join(root, 'content/v2/sources.json'), JSON.stringify(sources, null, 2));
+  return root;
+}
+
+describe('istanbulNow ve aynı hafta koruması', () => {
+  it('UTC gece geç saati Europe/Istanbul bir sonraki güne çevirir ve ISO hafta üretir', () => {
+    // 2026-11-09T22:30:00Z -> Istanbul (+03:00) 2026-11-10 Salı (2026-W46)
+    const res = istanbulNow(new Date('2026-11-09T22:30:00Z'));
+    assert.equal(res.date, '2026-11-10');
+    assert.equal(res.weekKey, '2026-W46');
+  });
+
+  it('aynı hafta korumasını uygular ve forceSameWeek ile aşar', () => {
+    const queue = { lastPublishedWeek: '2026-W46', lastPublishedAt: '2026-11-10T07:10:00Z' };
+    assert.equal(checkSameWeekGuard(queue, '2026-W46', false).blocked, true);
+    assert.equal(checkSameWeekGuard(queue, '2026-W46', true).blocked, false);
+    assert.equal(checkSameWeekGuard(queue, '2026-W47', false).blocked, false);
+  });
+});
+
+describe('selectWeeklyBatch çeşitlilik seçimi', () => {
+  it('aynı yazardan en fazla 2 ve aynı türden en fazla 2 kuralını uygular', () => {
+    const pool = [
+      { id: 'st-1', author: 'A', genre: 'classic' },
+      { id: 'st-2', author: 'A', genre: 'classic' },
+      { id: 'st-3', author: 'A', genre: 'adventure' }, // A 3. kez -> atlanmalı
+      { id: 'st-4', author: 'B', genre: 'classic' }, // classic 3. kez -> atlanmalı
+      { id: 'st-5', author: 'B', genre: 'adventure' },
+      { id: 'st-6', author: 'C', genre: 'adventure' },
+      { id: 'st-7', author: 'D', genre: 'mystery' },
+      { id: 'st-8', author: 'E', genre: 'mystery' },
+      { id: 'st-9', author: 'F', genre: 'scifi' },
+    ];
+    const picked = selectWeeklyBatch(pool, 7);
+    assert.equal(picked.length, 7);
+
+    const aCounts = new Map();
+    const gCounts = new Map();
+    for (const s of picked) {
+      aCounts.set(s.author, (aCounts.get(s.author) ?? 0) + 1);
+      gCounts.set(s.genre, (gCounts.get(s.genre) ?? 0) + 1);
+    }
+    for (const c of aCounts.values()) assert.ok(c <= 2, 'Yazar limiti 2 aşıldı');
+    for (const c of gCounts.values()) assert.ok(c <= 2, 'Tür limiti 2 aşıldı');
+    assert.ok(!picked.some((s) => s.id === 'st-3'));
+    assert.ok(!picked.some((s) => s.id === 'st-4'));
+  });
+
+  it('katı kural 7 yi dolduramadığında en az çakışanlarla 7 ye tamamlar', () => {
+    const pool = [
+      { id: 'st-1', author: 'A', genre: 'classic' },
+      { id: 'st-2', author: 'B', genre: 'classic' },
+      { id: 'st-3', author: 'C', genre: 'classic' },
+      { id: 'st-4', author: 'D', genre: 'classic' },
+      { id: 'st-5', author: 'E', genre: 'adventure' },
+      { id: 'st-6', author: 'F', genre: 'adventure' },
+      { id: 'st-7', author: 'G', genre: 'mystery' },
+      { id: 'st-8', author: 'A', genre: 'classic' },
+    ];
+    const picked = selectWeeklyBatch(pool, 7);
+    assert.equal(picked.length, 7);
+    // İlk geçişte classic(2) + adventure(2) + mystery(1) = 5 seçilir; kalan 2 slot için C ve D (yazar=0 çakışmasız) seçilir, A değil
+    assert.ok(picked.some((s) => s.id === 'st-3'));
+    assert.ok(picked.some((s) => s.id === 'st-4'));
+    assert.ok(!picked.some((s) => s.id === 'st-8'));
+  });
+
+  it('hazır hikaye 7 den azsa tüm uygunları döndürür', () => {
+    const pool = [
+      { id: 'st-1', author: 'A', genre: 'classic' },
+      { id: 'st-2', author: 'B', genre: 'mystery' },
+      { id: 'st-3', author: 'C', genre: 'scifi' },
+    ];
+    const picked = selectWeeklyBatch(pool, 7);
+    assert.equal(picked.length, 3);
+  });
+});
+
+describe('validateCandidate aday doğrulama', () => {
+  it('eksiksiz adayı kabul eder', () => {
+    const root = createTempWorkspace([{ id: 'st-9001', genre: 'adventure' }]);
+    try {
+      const res = validateCandidate('st-9001', root, appSchemas, { checkFfprobe: false });
+      assert.equal(res.ok, true, res.errors.join('; '));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('eksik kapağı ve pending kapağı reddeder', () => {
+    const root = createTempWorkspace([{ id: 'st-9002', withCover: false }]);
+    try {
+      const missing = validateCandidate('st-9002', root, appSchemas, { checkFfprobe: false });
+      assert.equal(missing.ok, false);
+      assert.ok(missing.errors.some((e) => e.includes('Kapak')));
+
+      const pending = validateCandidate('st-9002', root, appSchemas, {
+        checkFfprobe: false,
+        coverRelPath: 'covers/st-9002-pending.webp',
+      });
+      assert.equal(pending.ok, false);
+      assert.ok(pending.errors.some((e) => e.includes('pending')));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('bozuk şemayı, 300KB üstü kapağı ve uyumsuz wordTimings i reddeder', () => {
+    const badStory = makeStoryFixture('st-9003', { genre: 'adventure' });
+    badStory.genre = 'invalid-genre';
+    delete badStory.levels.C1;
+
+    const root = createTempWorkspace([
+      { id: 'st-9003', story: badStory },
+      { id: 'st-9004', coverSize: 320 * 1024 },
+      { id: 'st-9005', badTimings: true },
+    ]);
+    try {
+      const rBadSchema = validateCandidate('st-9003', root, appSchemas, { checkFfprobe: false });
+      assert.equal(rBadSchema.ok, false);
+      assert.ok(rBadSchema.errors.some((e) => e.includes('safeParseStory')));
+      assert.ok(rBadSchema.errors.some((e) => e.includes('Eksik seviye: C1')));
+
+      const rOversize = validateCandidate('st-9004', root, appSchemas, { checkFfprobe: false });
+      assert.equal(rOversize.ok, false);
+      assert.ok(rOversize.errors.some((e) => e.includes('300KB')));
+
+      const rTimings = validateCandidate('st-9005', root, appSchemas, { checkFfprobe: false });
+      assert.equal(rTimings.ok, false);
+      assert.ok(rTimings.errors.some((e) => e.includes('wordTimings kelime sayısı')));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('verifyCatalogDiff ve geri alma', () => {
+  it('yalnız beklenen ID eklenip contentVersion +1 arttığında geçer, eski kayıt bozulursa kalır', () => {
+    const root = createTempWorkspace([{ id: 'st-9010' }]);
+    try {
+      const oldIdx = JSON.parse(readFileSync(path.join(root, 'content/v2/index.json'), 'utf8'));
+      const story = JSON.parse(readFileSync(path.join(root, 'content/v2/stories/st-9010.json'), 'utf8'));
+      const valid = validateCandidate('st-9010', root, appSchemas, { checkFfprobe: false });
+
+      const newIdx = structuredClone(oldIdx);
+      newIdx.contentVersion += 1;
+      newIdx.updatedAt = '2026-11-10';
+      newIdx.stories.push(buildCatalogEntry(story, valid.coverRelPath, 2));
+
+      assert.equal(verifyCatalogDiff(oldIdx, newIdx, ['st-9010'], appSchemas).ok, true);
+
+      // Eski hikaye değiştirilirse KALDI
+      const mutated = structuredClone(newIdx);
+      mutated.stories[0].title = 'Degisti';
+      const resMut = verifyCatalogDiff(oldIdx, mutated, ['st-9010'], appSchemas);
+      assert.equal(resMut.ok, false);
+      assert.ok(resMut.errors.some((e) => e.includes('Eski hikaye değiştirildi')));
+
+      // contentVersion +1 değilse KALDI
+      const badVer = structuredClone(newIdx);
+      badVer.contentVersion = oldIdx.contentVersion;
+      assert.equal(verifyCatalogDiff(oldIdx, badVer, ['st-9010'], appSchemas).ok, false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('geri alma hikayeleri çıkarır ve contentVersion ı YİNE +1 artırır (asla geri gitmez)', () => {
+    const root = createTempWorkspace([{ id: 'st-9020' }, { id: 'st-9021' }]);
+    try {
+      buildQueue({ rootDir: root });
+      const oldIdx = JSON.parse(readFileSync(path.join(root, 'content/v2/index.json'), 'utf8'));
+      const s = JSON.parse(readFileSync(path.join(root, 'content/v2/stories/st-9020.json'), 'utf8'));
+      const v = validateCandidate('st-9020', root, appSchemas, { checkFfprobe: false });
+      const pubIdx = structuredClone(oldIdx);
+      pubIdx.contentVersion = 27;
+      pubIdx.stories.push(buildCatalogEntry(s, v.coverRelPath, 2));
+
+      const rb = applyRollbackToCatalog(pubIdx, ['st-9020'], '2026-11-10', appSchemas);
+      assert.equal(rb.ok, true);
+      assert.equal(rb.newIndex.contentVersion, 28);
+      assert.equal(rb.newIndex.stories.length, 1);
+      assert.deepEqual(rb.removedIds, ['st-9020']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('haftalik-yayin + geri-al uçtan uca entegrasyon (geçici dizin)', () => {
+  it('dry-run, canlı yayın (--no-push), aynı hafta koruması, bozuk aday reddi ve geri alma çalışır', async () => {
+    const specs = [
+      { id: 'st-9101', genre: 'adventure', author: 'A1' },
+      { id: 'st-9102', genre: 'mystery', author: 'A2' },
+      { id: 'st-9103', genre: 'classic', author: 'A3' },
+      { id: 'st-9104', genre: 'scifi', author: 'A4', withCover: false },
+    ];
+    const root = createTempWorkspace(specs);
+    try {
+      const qRes = buildQueue({ rootDir: root });
+      assert.equal(qRes.counts.total, 4);
+      assert.equal(qRes.counts['hazır'], 3);
+      assert.equal(qRes.counts['kapak bekliyor'], 1);
+
+      const nowDate = new Date('2026-11-10T07:10:00Z'); // 2026-W46
+
+      // 1. Eksik kapaklı bozuk aday zorlanırsa reddedilir ve index.json'a dokunulmaz
+      const badRun = await runWeeklyPublish({
+        rootDir: root,
+        ids: ['st-9104'],
+        noPush: true,
+        checkFfprobe: false,
+        nowDate,
+      });
+      assert.equal(badRun.exitCode, 1);
+      assert.equal(badRun.report.status, 'validation_failed');
+      assert.equal(JSON.parse(readFileSync(path.join(root, 'content/v2/index.json'), 'utf8')).contentVersion, 26);
+
+      // 2. Dry-run: canlı dosyaları değiştirmez
+      const dryRun = await runWeeklyPublish({
+        rootDir: root,
+        count: 2,
+        dryRun: true,
+        checkFfprobe: false,
+        nowDate,
+      });
+      assert.equal(dryRun.exitCode, 0);
+      assert.equal(dryRun.report.status, 'dry_run_ok');
+      assert.equal(dryRun.report.newContentVersion, 27);
+      assert.equal(JSON.parse(readFileSync(path.join(root, 'content/v2/index.json'), 'utf8')).contentVersion, 26);
+
+      // 3. Canlı yayın (--no-push): 2 hikaye yayınlanır, contentVersion 27 olur
+      const liveRun = await runWeeklyPublish({
+        rootDir: root,
+        count: 2,
+        noPush: true,
+        checkFfprobe: false,
+        nowDate,
+      });
+      assert.equal(liveRun.exitCode, 0);
+      assert.equal(liveRun.report.status, 'published');
+      assert.equal(liveRun.report.newContentVersion, 27);
+      assert.equal(liveRun.report.publishedStories.length, 2);
+      const idxAfter = JSON.parse(readFileSync(path.join(root, 'content/v2/index.json'), 'utf8'));
+      assert.equal(idxAfter.contentVersion, 27);
+      assert.equal(idxAfter.stories.length, 3);
+
+      // 4. Aynı hafta ikinci çalıştırma atlanır (exit 0)
+      const sameWeek = await runWeeklyPublish({
+        rootDir: root,
+        count: 2,
+        noPush: true,
+        checkFfprobe: false,
+        nowDate,
+      });
+      assert.equal(sameWeek.exitCode, 0);
+      assert.equal(sameWeek.report.status, 'skipped_same_week');
+      assert.equal(JSON.parse(readFileSync(path.join(root, 'content/v2/index.json'), 'utf8')).contentVersion, 27);
+
+      // 5. Geri alma: son haftayı çıkarır, contentVersion 28'e artar, hikayeler tekrar hazır olur
+      const rb = await runRollback({
+        rootDir: root,
+        noPush: true,
+        nowDate,
+      });
+      assert.equal(rb.oldContentVersion, 27);
+      assert.equal(rb.newContentVersion, 28);
+      assert.equal(rb.lastPublishedWeek, null);
+      assert.equal(rb.rolledBackIds.length, 2);
+      const idxRb = JSON.parse(readFileSync(path.join(root, 'content/v2/index.json'), 'utf8'));
+      assert.equal(idxRb.contentVersion, 28);
+      assert.equal(idxRb.stories.length, 1);
+      const qRb = JSON.parse(readFileSync(path.join(root, 'pipeline/otomasyon/kuyruk.json'), 'utf8'));
+      assert.equal(qRb.stories.filter((s) => s.status === 'hazır').length, 3);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('verifyRemoteRelease eski sürümü stale, bozuk kapak/MP3 ü corrupt, sağlam yayını ok raporlar', async () => {
+    const root = createTempWorkspace([{ id: 'st-9201' }]);
+    try {
+      const valid = validateCandidate('st-9201', root, appSchemas, { checkFfprobe: false });
+      const oldIdx = JSON.parse(readFileSync(path.join(root, 'content/v2/index.json'), 'utf8'));
+      const newIdx = structuredClone(oldIdx);
+      newIdx.contentVersion = 27;
+      newIdx.stories.push(buildCatalogEntry(valid.story, valid.coverRelPath, 2));
+
+      const staleFetch = async () => ({ ok: true, status: 200, json: async () => oldIdx });
+      const rStale = await verifyRemoteRelease((p) => `https://ex/${p}`, 27, [valid], staleFetch);
+      assert.equal(rStale.state, 'stale');
+
+      const okFetch = async (url, init) => {
+        if (url.endsWith('content/v2/index.json')) return { ok: true, status: 200, json: async () => newIdx };
+        if (url.endsWith('st-9201.json')) return { ok: true, status: 200, json: async () => valid.story };
+        if (url.endsWith('.webp')) return { ok: true, status: 200, arrayBuffer: async () => fakeWebpBuffer() };
+        if (url.endsWith('.mp3')) {
+          if (init?.method === 'HEAD') return { ok: true, status: 200, headers: new Headers({ 'content-length': '4096' }) };
+          return { ok: true, status: 200, arrayBuffer: async () => fakeMp3Buffer() };
+        }
+        if (url.endsWith('.timings.json')) {
+          return { ok: true, status: 200, json: async () => [{ word: 'Tom', start: 0.1, end: 0.3 }] };
+        }
+        return { ok: false, status: 404 };
+      };
+      const rOk = await verifyRemoteRelease((p) => `https://ex/${p}`, 27, [valid], okFetch);
+      assert.equal(rOk.state, 'ok');
+
+      const brokenCoverFetch = async (url, init) => {
+        if (url.endsWith('.webp')) return { ok: false, status: 404 };
+        return okFetch(url, init);
+      };
+      const rCorrupt = await verifyRemoteRelease((p) => `https://ex/${p}`, 27, [valid], brokenCoverFetch);
+      assert.equal(rCorrupt.state, 'corrupt');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('rapor-issue formatIssueComment', () => {
+  it('normal yayında ve düşük stokta (<14) en fazla 6 satır üretir', () => {
+    const normal = formatIssueComment({
+      status: 'published',
+      weekKey: '2026-W46',
+      newContentVersion: 27,
+      publishedStories: [
+        { id: 'st-0323', title: 'The Swiss Family Robinson' },
+        { id: 'st-0324', title: 'The Count of Monte Cristo' },
+      ],
+      rejectedStories: [],
+      cdnStatus: 'Geçti',
+      remainingReady: 21,
+      weeksRemaining: 3,
+      userActionRequired: 'Yok',
+    });
+    assert.ok(normal.split('\n').length <= 6);
+    assert.ok(!normal.includes('Uyarı:'));
+
+    const low = formatIssueComment({
+      status: 'published',
+      weekKey: '2026-W50',
+      newContentVersion: 31,
+      publishedStories: [{ id: 'st-0350', title: 'Test' }],
+      rejectedStories: [],
+      cdnStatus: 'Geçti',
+      remainingReady: 10,
+      weeksRemaining: 1,
+      userActionRequired: 'Yeni stok üret.',
+    });
+    assert.ok(low.split('\n').length <= 6);
+    assert.ok(low.includes('Uyarı: Hazır stok 14 altına düştü'));
+
+    const err = formatIssueComment(
+      { status: 'rolled_back', weekKey: '2026-W50', newContentVersion: 32, remainingReady: 10 },
+      'Canlı MP3 404 döndü',
+    );
+    assert.ok(err.split('\n').length <= 6);
+    assert.ok(err.includes('Hata (2026-W50)'));
+    assert.ok(err.includes('Otomatik geri alındı'));
+  });
+});

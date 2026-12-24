@@ -1,0 +1,26 @@
+=== FAZ 7 TEST 2: BOZUK ÖRNEK TESTLERİ ===
+Başlangıç SHA-256:
+5803cb291fb048156205262dcc12b5831539f1369ace5c5c800f7fde457c46cd  content/v2/index.json
+fbc51ab711c46a3eb4704668edf7d398620c2511c2f744e678b6d841ee95445a  content/index.json
+
+--- 2A. Kapağı eksik hikaye (st-0323) ---
+exitCode: 1
+stdout: [validation_failed] hafta=2026-W52 | sürüm=26->26 | yayın=0 | kalan=7 | cdn=Doğrulama başarısız (canlıya dokunulmadı)
+stderr: Hata: Aday doğrulama başarısız: st-0323: Kapak dosyası bulunamadı
+
+--- 2B. Şemaya uymayan hikaye (geçici kopya) ---
+exitCode: 1
+stdout: [validation_failed] hafta=2026-W52 | sürüm=26->26 | yayın=0 | kalan=7 | cdn=Doğrulama başarısız (canlıya dokunulmadı)
+stderr: Hata: Aday doğrulama başarısız: st-0324: appSchemas.safeParseStory başarısız, repoSchema: genre: "INVALID_GENRE" not in horror/mystery/adventure/romance/scifi/daily/classic, Eksik seviye: C1
+
+--- 2C. Aynı hafta ikinci çalışma ---
+mevcut hafta: 2026-W52 (istanbulNow: {"date":"2026-12-24","weekKey":"2026-W52","iso":"2026-12-24T11:26:51.159Z"})
+exitCode: 0
+stdout: [skipped_same_week] hafta=2026-W52 | sürüm=26->26 | yayın=0 | kalan=7 | cdn=Atlandı (aynı hafta)
+stderr: 
+
+Bitiş SHA-256:
+5803cb291fb048156205262dcc12b5831539f1369ace5c5c800f7fde457c46cd  content/v2/index.json
+fbc51ab711c46a3eb4704668edf7d398620c2511c2f744e678b6d841ee95445a  content/index.json
+
+SONUÇ: 3/3 BOZUK ÖRNEK TESTİ GEÇTİ — canlı içerik 0 bayt değişti.

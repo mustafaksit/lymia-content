@@ -1,0 +1,123 @@
+name: Otomatik Stok Üretimi
+
+on:
+  # Günlük zamanlama Faz 4 kalite denemesi sonucu bilinçli olarak KAPALI bırakıldı:
+  # - Ücretsiz Groq katmanı (gpt-oss-120b/20b) 2. hikayede günlük kotayı tüketti ve
+  #   4 turda 4c çekirdek kelime (A1 0.7081 < 0.92, A2 0.7617 < 0.95) ile uzunluk kapılarını geçemedi.
+  # - GEMINI_API_KEY tanımlı değil. Yedek üretim yolu: docs/otomasyon/URETIM-TURU.md.
+  # Kanıt: qa/otomasyon/kalite-denemesi/RAPOR.md
+  # İleride yüksek kaliteli ücretsiz kota + 3/3 kör deneme geçerse aşağıdaki schedule açılabilir:
+  # schedule:
+  #   - cron: '10 3 * * *'
+  workflow_dispatch:
+    inputs:
+      max_stories:
+        description: 'Bu çalışmada üretilecek en fazla hikaye sayısı'
+        required: false
+        type: string
+        default: '2'
+      dry_run:
+        description: 'Deneme modu (LLM çağırmaz, dosya yazmaz, push yapmaz)'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: stok-uretim
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  stok-uretim:
+    name: Otomatik hikaye stok üretimi
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Depoyu kısmi ve seyrek indir (eski ses ve v1 hikayeleri hariç)
+        uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/content/audio/
+            !/content/stories/
+
+      - name: Node.js 20 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Node bağımlılıklarını yükle
+        run: npm ci
+
+      - name: Python 3.11 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Java (LanguageTool) ve ffmpeg kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends openjdk-17-jre-headless ffmpeg
+
+      - name: Python kalite ve ses bağımlılıklarını kur
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install edge-tts wordfreq language_tool_python
+
+      - name: Git kullanıcı bilgisini ayarla
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Otomatik stok üretimini çalıştır
+        id: produce
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          MAX_STORIES: ${{ inputs.max_stories || '2' }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          set -- --max "$MAX_STORIES" --threshold 21
+          if [ "$DRY_RUN" = "true" ]; then
+            set -- "$@" --dry-run
+          fi
+          node pipeline/otomasyon/stok-uretim.mjs "$@"
+
+      - name: Değişiklik varsa commit ve push yap
+        if: success() && (github.event_name != 'workflow_dispatch' || inputs.dry_run != true)
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git add \
+              content/v2/stories/ \
+              content/v2/sources.json \
+              content/v2/covers/ \
+              content/audio/ \
+              pipeline/otomasyon/kuyruk.json \
+              pipeline/otomasyon/uretim-durumu.json \
+              qa/otomasyon/ 2>/dev/null || true
+            if ! git diff --cached --quiet; then
+              git commit -m "chore(stok-uretim): otomatik hikaye stok güncellemesi"
+              git push origin "HEAD:${{ github.ref_name }}"
+            else
+              echo "Commit edilecek değişiklik yok."
+            fi
+          else
+            echo "Çalışma dizini temiz; commit atlandı."
+          fi
+
+      - name: Hata durumunda Issue üzerine bildir
+        if: failure() && (github.event_name != 'workflow_dispatch' || inputs.dry_run != true)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PRODUCE_OUTCOME: ${{ steps.produce.outcome }}
+        run: |
+          node pipeline/otomasyon/rapor-issue.mjs \
+            --title "Lymia Haftalık Rapor" \
+            --error "Otomatik stok üretimi hata ile durdu (durum: $PRODUCE_OUTCOME). İş akışı günlüğünü inceleyin."

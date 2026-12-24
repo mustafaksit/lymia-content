@@ -31,7 +31,7 @@ const GEMINI_MODELS = (
 // OpenAI-uyumlu ücretsiz sağlayıcılar (hepsi /chat/completions). Ücretsiz ve
 // cömert olanlar önce; Gemini (en dar günlük kota) en sona konur.
 const OPENAI_PROVIDERS = [
-  { name: 'groq', env: 'GROQ_API_KEY', baseUrl: 'https://api.groq.com/openai/v1', models: ['openai/gpt-oss-120b'] },
+  { name: 'groq', env: 'GROQ_API_KEY', baseUrl: 'https://api.groq.com/openai/v1', models: ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'] },
   { name: 'cerebras', env: 'CEREBRAS_API_KEY', baseUrl: 'https://api.cerebras.ai/v1', models: ['gpt-oss-120b', 'gemma-4-31b'] },
   { name: 'together', env: 'TOGETHER_API_KEY', baseUrl: 'https://api.together.xyz/v1', models: ['meta-llama/Llama-3.3-70B-Instruct-Turbo-Free'] },
   { name: 'mistral', env: 'MISTRAL_API_KEY', baseUrl: 'https://api.mistral.ai/v1', models: ['mistral-large-latest'] },
@@ -116,12 +116,39 @@ async function fetchWithTimeout(url, opts) {
   }
 }
 
+function parseRetryAfterMs(raw) {
+  if (!raw || raw === '-') return null;
+  const s = String(raw).trim();
+  if (/^\d+(?:\.\d+)?$/.test(s)) return Math.round(Number(s) * 1000);
+  let total = 0;
+  let matched = false;
+  for (const m of s.matchAll(/(\d+(?:\.\d+)?)(ms|s|m|h)/gi)) {
+    matched = true;
+    const n = Number(m[1]);
+    const unit = m[2].toLowerCase();
+    if (unit === 'ms') total += n;
+    else if (unit === 's') total += n * 1000;
+    else if (unit === 'm') total += n * 60000;
+    else if (unit === 'h') total += n * 3600000;
+  }
+  return matched ? Math.round(total) : null;
+}
+
 async function callOpenAI(ep, prompt, json) {
+  const isGroqGptOss = ep.provider === 'groq' && /gpt-oss/i.test(ep.model);
+  const isGroqQwen = ep.provider === 'groq' && /qwen/i.test(ep.model);
+  const needsLongOutput = /"paragraphs"/i.test(prompt);
+  if (isGroqQwen && needsLongOutput) {
+    // qwen/qwen3.8-27b ucretsiz katmanda 1000 OTPM ile sinirli; uzun hikaye uretiminde atla
+    return { retriable: 'skip', status: 429 };
+  }
   const body = {
     model: ep.model,
     messages: [{ role: 'user', content: prompt }],
     temperature: 0.8,
     ...(json && !noJson.has(ep.id) ? { response_format: { type: 'json_object' } } : {}),
+    ...(isGroqGptOss ? { reasoning_effort: 'low', max_completion_tokens: 4500 } : {}),
+    ...(isGroqQwen ? { reasoning_effort: 'none', max_completion_tokens: 900 } : {}),
   };
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${ep.key}` };
   if (ep.provider === 'openrouter') {
@@ -133,15 +160,41 @@ async function callOpenAI(ep, prompt, json) {
     headers,
     body: JSON.stringify(body),
   });
-  if (res.status === 400 && json && !noJson.has(ep.id)) {
-    // bu uç response_format'ı desteklemiyor -> işaretle, json modu olmadan tekrar
-    noJson.add(ep.id);
-    return callOpenAI(ep, prompt, json);
+  if (res.status === 400 && json) {
+    const errText = await res.text().catch(() => '');
+    if (/json_validate_failed|Failed to generate JSON/i.test(errText)) {
+      console.log(`  ${ep.id} HTTP 400 (json_validate_failed) -> tekrar denenecek`);
+      return { retriable: 'server', status: 400 };
+    }
+    if (!noJson.has(ep.id)) {
+      // bu uç response_format'ı desteklemiyor -> işaretle, json modu olmadan tekrar
+      noJson.add(ep.id);
+      return callOpenAI(ep, prompt, json);
+    }
+    throw new Error(`${ep.id} HTTP 400: ${errText.slice(0, 300)}`);
   }
   // OpenAI sağlayıcılarında 429 çoğunlukla DAKİKA limiti (kalıcı değil) -> backoff+retry.
   // 402 = ödeme/kredi bitti -> kalıcı kota.
   if (res.status === 402) return { retriable: 'quota', status: res.status };
-  if (res.status === 429) return { retriable: 'rate', status: res.status };
+  if (res.status === 429) {
+    const retryAfter = res.headers.get('retry-after') || res.headers.get('x-ratelimit-reset-tokens') || '-';
+    let perDay = false;
+    let tooLarge = false;
+    try {
+      const errText = await res.text();
+      if (/per day|\bTPD\b|\bRPD\b/i.test(errText)) perDay = true;
+      if (/Request too large/i.test(errText)) tooLarge = true;
+    } catch {
+      /* ignore */
+    }
+    const tag = perDay ? ', daily-quota' : tooLarge ? ', too-large' : '';
+    console.log(`  ${ep.id} HTTP 429 (retry-after: ${retryAfter}${tag})`);
+    return {
+      retriable: perDay ? 'quota' : tooLarge ? 'skip' : 'rate',
+      status: res.status,
+      retryAfterMs: parseRetryAfterMs(retryAfter),
+    };
+  }
   if (res.status >= 500) return { retriable: 'server', status: res.status };
   if (!res.ok) {
     const t = await res.text();
@@ -195,13 +248,23 @@ export async function callGemini(prompt, { json = false } = {}) {
   requireApiKey();
   let lastError;
   let guard = 0;
+  const skippedThisCall = new Set();
   const maxSteps = Math.max(POOL.length * 3, 40) + 6; // tek uc + backoff icin yeterli
   while (guard++ < maxSteps) {
-    // Round-robin: canli uclar arasinda donerek sec (dakika limitini coklu
-    // anahtara yay, tek anahtari ust uste yorma).
-    const live = POOL.filter((e) => !dead.has(e.id));
+    // Round-robin: canli uclar arasinda hazir olani sec (bekleme suresindeki uca takilma).
+    const live = POOL.filter((e) => !dead.has(e.id) && !skippedThisCall.has(e.id));
     if (!live.length) throw new Error('Gemini HTTP 429: tüm sağlayıcılar kotayı tüketti (quota)');
-    const ep = live[RR.i++ % live.length];
+    const now = Date.now();
+    const ready = live.filter((e) => (e._cooldownUntil || 0) <= now);
+    let ep;
+    if (ready.length > 0) {
+      ep = ready[RR.i++ % ready.length];
+    } else {
+      live.sort((a, b) => (a._cooldownUntil || 0) - (b._cooldownUntil || 0));
+      ep = live[0];
+      const waitMs = Math.min(Math.max((ep._cooldownUntil || 0) - now, 1000), 30000);
+      await sleep(waitMs);
+    }
     ep._calls = (ep._calls || 0) + 1;
     let out;
     try {
@@ -210,16 +273,13 @@ export async function callGemini(prompt, { json = false } = {}) {
       lastError = e;
       const transient = e.name === 'AbortError' || /timeout|network|fetch failed|ECONNRESET/i.test(e.message);
       if (transient) {
-        // Zaman asimi/ag hatasi GECICI: agir reasoning modelleri (gpt-oss-120b)
-        // bazen 150sn'yi de asabilir. Havuzda TEK uc varsa oldurmek onu
-        // kalici olarak devre disi birakir. Backoff + ayni ucta tekrar dene.
         ep._fails = (ep._fails || 0) + 1;
         console.log(`  ${ep.id} zaman asimi/ag hatasi (deneme ${ep._fails}) -> kisa bekleyip tekrar`);
         if (ep._fails >= 6) {
           dead.add(ep.id);
           console.log(`  ${ep.id} tekrarlayan zaman asimi -> bırakılıyor`);
         } else {
-          await sleep(3000);
+          ep._cooldownUntil = Date.now() + 3000;
         }
         continue;
       }
@@ -227,13 +287,24 @@ export async function callGemini(prompt, { json = false } = {}) {
       console.log(`  ${ep.id} hata: ${e.message.slice(0, 80)} -> sıradaki sağlayıcı`);
       continue;
     }
-    if (out.text) {
-      if (out.text.trim()) { ep._fails = 0; return out.text; }
+    if ('text' in out) {
+      if (out.text && out.text.trim()) {
+        ep._fails = 0;
+        ep._cooldownUntil = 0;
+        return out.text;
+      }
+      ep._fails = (ep._fails || 0) + 1;
       lastError = new Error(`${ep.id} boş yanıt`);
-      dead.add(ep.id);
+      console.log(`  ${ep.id} boş yanıt (deneme ${ep._fails}) -> sıradaki uç`);
+      ep._cooldownUntil = Date.now() + 5000;
       continue;
     }
     // retriable
+    if (out.retriable === 'skip') {
+      skippedThisCall.add(ep.id);
+      lastError = new Error(`${ep.id} HTTP ${out.status}`);
+      continue;
+    }
     if (out.retriable === 'quota') {
       dead.add(ep.id);
       console.log(`  ${ep.id} kota doldu (${out.status}) -> sıradaki sağlayıcı`);
@@ -242,11 +313,11 @@ export async function callGemini(prompt, { json = false } = {}) {
     }
     lastError = new Error(`${ep.id} HTTP ${out.status}`);
     ep._fails = (ep._fails || 0) + 1;
-    // Gecici hata (rate/server): ucu OLDURME (tek-uc havuzu bosaltmasin);
-    // backoff ile ayni ucta yeniden dene. Pencere acilinca duzelir.
-    // Kalici kota (quota/402) yukarida zaten dead + sonraki uca gecti.
-    const wait = out.retriable === 'rate' ? Math.min(5000 + ep._fails * 3000, 30000) : 5000;
-    await sleep(wait);
+    // Gecici hata (rate/server): ucu OLDURME; sadece bu uc icin cooldown koy,
+    // baska hazir uc varsa beklemeden ona gec.
+    const defaultWait = out.retriable === 'rate' ? Math.min(5000 + ep._fails * 3000, 30000) : 5000;
+    const cooldownMs = out.retryAfterMs != null ? Math.min(Math.max(out.retryAfterMs, 2000), 45000) : defaultWait;
+    ep._cooldownUntil = Date.now() + cooldownMs;
   }
   throw lastError ?? new Error('LLM çağrısı başarısız');
 }

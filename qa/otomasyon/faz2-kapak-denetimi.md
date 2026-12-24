@@ -1,0 +1,39 @@
+# Faz 2 Kapak Üretim ve Bağımsız Denetim Raporu
+
+- **Tarih:** 2026-12-24
+- **Stil referansı:** `docs/COVER-STYLE.md` (Lymia Sunny Storybook / LSS) ve yayındaki onaylı 5 kapak (`st-0273..st-0277`)
+- **Üretim yolu 1 (yerel görsel üretim aracı):** 10 kapak üretildi; ardından modelin ücretsiz kotası doldu (`429 RESOURCE_EXHAUSTED`, ~4 saat 52 dk bekleme penceresi).
+- **Üretim yolu 2 (`pipeline/generate-cover.mjs`):** Yerel `.env` dosyasında `GEMINI_API_KEY` boş olduğundan çalışmadı (ücretli API/faturalandırma açılmadı).
+- **Üretim yolu 3 (`gemini-auto-create-script`):** Etkileşimli tarayıcı profili (`gemini-profile` Temmuz 2026'dan kalma) nedeniyle insansız çalıştırılmadı; kalan 43 kapak için hazır `prompts.json` paketi üretildi.
+
+## Pilot Stil Karşılaştırması (3 Pilot vs 5 Yayındaki Kapak)
+
+- Görsel kanıt: `qa/otomasyon/pilot-style-comparison.webp`
+- Bağımsız Kapak Denetçisi bulgusu:
+  - `st-0324` (Nils and the Wild Geese): **GEÇTİ (7/7)**
+  - `st-0325` (Gulliver in the Land of Giants): **GEÇTİ (7/7)**
+  - `st-0323` (The Swiss Family Robinson, ilk deneme): **KALDI** (geniş planda yüzler küçük kaldı, ağaç ev çatısı 3:4 kırpmada üst kenardan kesildi) -> yakın orta plan + tavan boşluğu ve doygunluk kalibrasyonuyla yeniden üretildi.
+
+## 1. Dalga Bağımsız Kapak Denetimi (8 Yeni Kapak)
+
+- Görsel kanıt: `qa/otomasyon/covers-audit-sheet-1.webp`
+
+| ID | Hikaye | Sonuç | Not |
+|---|---|---|---|
+| `st-0324` | Nils and the Wild Geese | **GEÇTİ (7/7)** | `content/v2/covers/st-0324-065bac7e.webp` (112 KB) |
+| `st-0325` | Gulliver in the Land of Giants | **GEÇTİ (7/7)** | `content/v2/covers/st-0325-c4fde3ab.webp` (166 KB) |
+| `st-0326` | Robin Hood and Little John | **GEÇTİ (7/7)** | `content/v2/covers/st-0326-246dd858.webp` (211 KB) |
+| `st-0327` | William Tell | **GEÇTİ (7/7)** | `content/v2/covers/st-0327-f0e21f5c.webp` (228 KB) |
+| `st-0331` | Prince Ahmed and the Fairy Peri Banou | **GEÇTİ (7/7)** | `content/v2/covers/st-0331-9faa3f36.webp` (163 KB) |
+| `st-0337` | The Arrest of Arsène Lupin | **GEÇTİ (7/7)** | `content/v2/covers/st-0337-2155b0c6.webp` (171 KB) |
+| `st-0344` | Rebecca of Sunnybrook Farm | **GEÇTİ (7/7)** | `content/v2/covers/st-0344-c85a030c.webp` (197 KB) |
+| `st-0323` | The Swiss Family Robinson (v2) | **KALDI** | Çatı tepesi 3:4 kırpmada üstten kesildi; çocuk/ip merdiven çakışması. Kalan pakete düzeltme notuyla eklendi. |
+| `st-0332` | A Case of Identity | **KALDI** | Mary Sutherland'ın kucağındaki eldivenli elde fazla parmak anomalisi. Kalan pakete düzeltme notuyla eklendi. |
+| `st-0343` | Little Lord Fauntleroy | **KALDI** | Sargılı ayaktan çıkan başparmak orantısız, karakterler alt yarıya sıkışmış. Kalan pakete düzeltme notuyla eklendi. |
+
+## Kalan 43 Kapak
+
+- Tek dosya prompt paketi (dosya adları kimlikle eşleştirilmiş, içe aktarma komutu hazır): `qa/otomasyon/kalan-kapaklar-promptlar.md`
+- `gemini-auto-create-script` hazır JSON paketi: `qa/otomasyon/kalan-kapaklar-gemini-script.json`
+- İçe aktarma komutu:
+  `node pipeline/import-covers-v2.mjs --src <KLASOR> --ids st-0323,... --allow-unlisted && node pipeline/otomasyon/kuyruk-olustur.mjs`

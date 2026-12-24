@@ -1,0 +1,76 @@
+[st-0373] Adım 1-2: Aday seçildi -> "Dick Whittington and His Cat" (Joseph Jacobs, 1890)
+[st-0373] Adım 3: Kaynak yazıldı -> /Users/aksit/Documents/Ai-Projects/lymia-content-auto/qa/otomasyon/kalite-denemesi/sources-trial.json
+[st-0373]   A1 + meta yazıldı (166 kelime)
+[st-0373]   A2 yazıldı (291 kelime)
+[st-0373]   B1 yazıldı (385 kelime)
+[st-0373]   B2 yazıldı (518 kelime)
+  groq:openai/gpt-oss-120b HTTP 429 (retry-after: 10)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 2)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 9)
+[st-0373]   C1 yazıldı (925 kelime)
+[st-0373] Adım 4: 5 seviyeli hikaye yazıldı -> /Users/aksit/Documents/Ai-Projects/lymia-content-auto/qa/otomasyon/kalite-denemesi/stories/st-0373.json
+[st-0373]   Kapı tur 1: KALDI (2_detectors, 4_profile, 4c_core_coverage; bulgu=74)
+  groq:openai/gpt-oss-120b HTTP 429 (retry-after: 21)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 9)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 24)
+  groq:openai/gpt-oss-120b HTTP 429 (retry-after: 3)
+  groq:openai/gpt-oss-120b HTTP 429 (retry-after: 22)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 19)
+  groq:openai/gpt-oss-120b HTTP 429 (retry-after: 38, daily-quota)
+  groq:openai/gpt-oss-120b kota doldu (429) -> sıradaki sağlayıcı
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 4)
+[st-0373]   Kapı tur 2: KALDI (2_detectors, 4_profile, 4c_core_coverage; bulgu=37)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 17)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 4)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 18)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 16)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 20)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 29)
+[st-0373]   Kapı tur 3: KALDI (2_detectors, 4_profile, 4c_core_coverage; bulgu=66)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 23)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 17)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 2)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 24)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 11)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 3)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 12)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 31)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 1)
+[st-0373]   Kapı tur 4: KALDI (2_detectors, 4_profile, 4c_core_coverage; bulgu=45)
+[st-0373] ELENDİ (kapılar): 3 kapı düzeltme turunda geçemedi (2_detectors, 4_profile, 4c_core_coverage)
+[st-0374] Adım 1-2: Aday seçildi -> "The Snowman" (Hans Christian Andersen, 1861)
+[st-0374] Adım 3: Kaynak yazıldı -> /Users/aksit/Documents/Ai-Projects/lymia-content-auto/qa/otomasyon/kalite-denemesi/sources-trial.json
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 15)
+[st-0374]   A1 + meta yazıldı (168 kelime)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 16)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 7)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 3)
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 21)
+Stok üretim hatası: Expected ',' or ']' after array element in JSON at position 345
+--- RESUME (st-0374+) ---
+[st-0374] Kaldığı yerden devam ediliyor (stage=selected): "The Snowman"
+[st-0374] Adım 3: Kaynak yazıldı -> /Users/aksit/Documents/Ai-Projects/lymia-content-auto/qa/otomasyon/kalite-denemesi/sources-trial.json
+[st-0374]   A1 + meta yazıldı (294 kelime)
+[st-0374]   A2 yazıldı (389 kelime)
+[st-0374]   B1 yazıldı (553 kelime)
+[st-0374]   B2 yazıldı (911 kelime)
+  groq:openai/gpt-oss-120b HTTP 429 (retry-after: 1022, daily-quota)
+  groq:openai/gpt-oss-120b kota doldu (429) -> sıradaki sağlayıcı
+  groq:openai/gpt-oss-20b HTTP 400 (json_validate_failed) -> tekrar denenecek
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 1)
+  groq:openai/gpt-oss-20b HTTP 400 (json_validate_failed) -> tekrar denenecek
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 19)
+  groq:openai/gpt-oss-20b HTTP 400 (json_validate_failed) -> tekrar denenecek
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 19)
+  groq:openai/gpt-oss-20b HTTP 400 (json_validate_failed) -> tekrar denenecek
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 20)
+  groq:openai/gpt-oss-20b HTTP 400 (json_validate_failed) -> tekrar denenecek
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 19)
+  groq:openai/gpt-oss-20b HTTP 400 (json_validate_failed) -> tekrar denenecek
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 20)
+  groq:openai/gpt-oss-20b HTTP 400 (json_validate_failed) -> tekrar denenecek
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 17)
+  groq:openai/gpt-oss-20b HTTP 400 (json_validate_failed) -> tekrar denenecek
+  groq:openai/gpt-oss-20b HTTP 429 (retry-after: 477, daily-quota)
+  groq:openai/gpt-oss-20b kota doldu (429) -> sıradaki sağlayıcı
+[st-0374] LLM kotası doldu; durum kaydedildi (stage=selected), temiz çıkılıyor.

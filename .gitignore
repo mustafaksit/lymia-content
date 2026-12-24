@@ -21,3 +21,8 @@ pipeline/.tmp-*.json
 pipeline/.fix-*.json
 pipeline/.regen-progress.json
 docs/kapak-kontakt-*.png
+
+__pycache__/
+*.pyc
+_sandbox_v2/
+qa/otomasyon/last-publish-report.json
