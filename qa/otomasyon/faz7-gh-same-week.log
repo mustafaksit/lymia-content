@@ -1,0 +1,51 @@
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	﻿2026-12-24T12:48:05.4062361Z ##[group]Run ARGS="--select-only"
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4062734Z ^[[36;1mARGS="--select-only"^[[0m
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4063045Z ^[[36;1mif [ "$FORCE_SAME_WEEK" = "true" ]; then^[[0m
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4063359Z ^[[36;1m  ARGS="$ARGS --force-same-week"^[[0m
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4063669Z ^[[36;1mfi^[[0m
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4063965Z ^[[36;1mSELECTION=$(node pipeline/otomasyon/haftalik-yayin.mjs $ARGS)^[[0m
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4064327Z ^[[36;1mecho "Seçim: $SELECTION"^[[0m
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4064680Z ^[[36;1mreadarray -t EXTRA < <(node -e '^[[0m
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4065014Z ^[[36;1m  const d = JSON.parse(process.argv[1]);^[[0m
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4065436Z ^[[36;1m  for (const p of d.audioPatterns || []) console.log(p);^[[0m
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4065754Z ^[[36;1m' "$SELECTION")^[[0m
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4066013Z ^[[36;1mif [ "${#EXTRA[@]}" -gt 0 ]; then^[[0m
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4066467Z ^[[36;1m  git sparse-checkout set --no-cone '/*' '!/content/audio/' '!/content/stories/' "${EXTRA[@]}"^[[0m
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4066827Z ^[[36;1mfi^[[0m
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4082409Z shell: /usr/bin/bash -e {0}
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4082747Z env:
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4083017Z   FORCE_SAME_WEEK: false
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4083292Z ##[endgroup]
+Haftalık v2 katalog yayını	Seçilecek hikayelerin ses ve timing dosyalarını indir	2026-12-24T12:48:05.4940556Z Seçim: {"skipped":true,"weekKey":"2026-W52","reason":"Bu hafta (2026-W52) zaten yayın yapıldı (son yayın: 2026-12-24T12:15:49.783Z).","selectedIds":[],"audioPatterns":[]}
+Haftalık v2 katalog yayını	Haftalık yayını çalıştır	﻿2026-12-24T12:48:05.5167481Z ##[group]Run set -- --branch "$BRANCH"
+Haftalık v2 katalog yayını	Haftalık yayını çalıştır	2026-12-24T12:48:05.5168189Z ^[[36;1mset -- --branch "$BRANCH"^[[0m
+Haftalık v2 katalog yayını	Haftalık yayını çalıştır	2026-12-24T12:48:05.5168479Z ^[[36;1mif [ "$DRY_RUN" = "true" ]; then^[[0m
+Haftalık v2 katalog yayını	Haftalık yayını çalıştır	2026-12-24T12:48:05.5168832Z ^[[36;1m  set -- "$@" --dry-run^[[0m
+Haftalık v2 katalog yayını	Haftalık yayını çalıştır	2026-12-24T12:48:05.5169094Z ^[[36;1mfi^[[0m
+Haftalık v2 katalog yayını	Haftalık yayını çalıştır	2026-12-24T12:48:05.5169333Z ^[[36;1mif [ "$FORCE_SAME_WEEK" = "true" ]; then^[[0m
+Haftalık v2 katalog yayını	Haftalık yayını çalıştır	2026-12-24T12:48:05.5169639Z ^[[36;1m  set -- "$@" --force-same-week^[[0m
+Haftalık v2 katalog yayını	Haftalık yayını çalıştır	2026-12-24T12:48:05.5169935Z ^[[36;1mfi^[[0m
+Haftalık v2 katalog yayını	Haftalık yayını çalıştır	2026-12-24T12:48:05.5170195Z ^[[36;1mnode pipeline/otomasyon/haftalik-yayin.mjs "$@"^[[0m
+Haftalık v2 katalog yayını	Haftalık yayını çalıştır	2026-12-24T12:48:05.5190170Z shell: /usr/bin/bash -e {0}
+Haftalık v2 katalog yayını	Haftalık yayını çalıştır	2026-12-24T12:48:05.5190546Z env:
+Haftalık v2 katalog yayını	Haftalık yayını çalıştır	2026-12-24T12:48:05.5190951Z   DRY_RUN: false
+Haftalık v2 katalog yayını	Haftalık yayını çalıştır	2026-12-24T12:48:05.5191281Z   FORCE_SAME_WEEK: false
+Haftalık v2 katalog yayını	Haftalık yayını çalıştır	2026-12-24T12:48:05.5191530Z   BRANCH: main
+Haftalık v2 katalog yayını	Haftalık yayını çalıştır	2026-12-24T12:48:05.5191747Z ##[endgroup]
+Haftalık v2 katalog yayını	Haftalık yayını çalıştır	2026-12-24T12:48:05.6020403Z [skipped_same_week] hafta=2026-W52 | sürüm=29->29 | yayın=0 | kalan=0 | cdn=Atlandı (aynı hafta)
+Haftalık v2 katalog yayını	Haftalık raporu Issue üzerine yaz	﻿2026-12-24T12:48:05.6085345Z ##[group]Run if [ "$PUBLISH_OUTCOME" != "success" ] && [ ! -f qa/otomasyon/last-publish-report.json ]; then
+Haftalık v2 katalog yayını	Haftalık raporu Issue üzerine yaz	2026-12-24T12:48:05.6085959Z ^[[36;1mif [ "$PUBLISH_OUTCOME" != "success" ] && [ ! -f qa/otomasyon/last-publish-report.json ]; then^[[0m
+Haftalık v2 katalog yayını	Haftalık raporu Issue üzerine yaz	2026-12-24T12:48:05.6086502Z ^[[36;1m  node pipeline/otomasyon/rapor-issue.mjs \^[[0m
+Haftalık v2 katalog yayını	Haftalık raporu Issue üzerine yaz	2026-12-24T12:48:05.6086874Z ^[[36;1m    --title "Lymia Haftalık Rapor" \^[[0m
+Haftalık v2 katalog yayını	Haftalık raporu Issue üzerine yaz	2026-12-24T12:48:05.6087259Z ^[[36;1m    --error "Yayın adımı rapor üretemeden durdu (durum: $PUBLISH_OUTCOME)."^[[0m
+Haftalık v2 katalog yayını	Haftalık raporu Issue üzerine yaz	2026-12-24T12:48:05.6087593Z ^[[36;1melse^[[0m
+Haftalık v2 katalog yayını	Haftalık raporu Issue üzerine yaz	2026-12-24T12:48:05.6087872Z ^[[36;1m  node pipeline/otomasyon/rapor-issue.mjs \^[[0m
+Haftalık v2 katalog yayını	Haftalık raporu Issue üzerine yaz	2026-12-24T12:48:05.6088223Z ^[[36;1m    --title "Lymia Haftalık Rapor" \^[[0m
+Haftalık v2 katalog yayını	Haftalık raporu Issue üzerine yaz	2026-12-24T12:48:05.6088554Z ^[[36;1m    --report qa/otomasyon/last-publish-report.json^[[0m
+Haftalık v2 katalog yayını	Haftalık raporu Issue üzerine yaz	2026-12-24T12:48:05.6088853Z ^[[36;1mfi^[[0m
+Haftalık v2 katalog yayını	Haftalık raporu Issue üzerine yaz	2026-12-24T12:48:05.6109806Z shell: /usr/bin/bash -e {0}
+Haftalık v2 katalog yayını	Haftalık raporu Issue üzerine yaz	2026-12-24T12:48:05.6110100Z env:
+Haftalık v2 katalog yayını	Haftalık raporu Issue üzerine yaz	2026-12-24T12:48:05.6112416Z   GITHUB_TOKEN: ***
+Haftalık v2 katalog yayını	Haftalık raporu Issue üzerine yaz	2026-12-24T12:48:05.6112770Z   PUBLISH_OUTCOME: success
+Haftalık v2 katalog yayını	Haftalık raporu Issue üzerine yaz	2026-12-24T12:48:05.6113110Z ##[endgroup]
+Haftalık v2 katalog yayını	Haftalık raporu Issue üzerine yaz	2026-12-24T12:48:06.7203364Z Issue #5 yorumlandı (api): https://github.com/mustafaksit/lymia-content/issues/5#issuecomment-8033409513
