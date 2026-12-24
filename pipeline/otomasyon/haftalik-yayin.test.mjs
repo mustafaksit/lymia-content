@@ -166,6 +166,62 @@ describe('istanbulNow ve aynı hafta koruması', () => {
   });
 });
 
+describe('buildCatalogEntry slugify ve kuyruk-olustur dinamik audit taraması', () => {
+  it('aksanlı başlıkları temiz ASCII slug olarak üretir', () => {
+    const cases = [
+      ['Les Misérables', 'les-miserables'],
+      ['Arsène Lupin', 'arsene-lupin'],
+      ['Božena', 'bozena'],
+    ];
+    for (const [title, expectedSlug] of cases) {
+      const story = makeStoryFixture('st-9300', { title });
+      const entry = buildCatalogEntry(story, 'covers/st-9300-abcdef12.webp', 1);
+      assert.equal(entry.slug, expectedSlug, `${title} -> ${expectedSlug}`);
+    }
+  });
+
+  it('qa/classics-batch-*/batch-ids.json ve reviews/ klasörlerinden audit bilgisini dinamik okur', () => {
+    const root = createTempWorkspace([
+      { id: 'st-9311', title: 'Batch Pass Review' },
+      { id: 'st-9312', title: 'Batch Pass Only Ids' },
+      { id: 'st-9313', title: 'Batch Fail Review' },
+    ]);
+    try {
+      const batchDir = path.join(root, 'qa', 'classics-batch-04');
+      const reviewsDir = path.join(batchDir, 'reviews');
+      mkdirSync(reviewsDir, { recursive: true });
+      writeFileSync(
+        path.join(batchDir, 'batch-ids.json'),
+        JSON.stringify(['st-9311', 'st-9312', 'st-9313']),
+      );
+      const passLevels = Object.fromEntries(
+        REQUIRED_LEVELS.map((lvl) => [lvl, { verdict: 'PASS', issues: [] }]),
+      );
+      const failLevels = { ...passLevels, A1: { verdict: 'FAIL', issues: ['too hard'] } };
+      writeFileSync(
+        path.join(reviewsDir, 'st-9311-r1.json'),
+        JSON.stringify({ id: 'st-9311', round: 1, levels: failLevels }),
+      );
+      writeFileSync(
+        path.join(reviewsDir, 'st-9311-r2.json'),
+        JSON.stringify({ id: 'st-9311', round: 2, levels: passLevels }),
+      );
+      writeFileSync(
+        path.join(reviewsDir, 'st-9313-r1.json'),
+        JSON.stringify({ id: 'st-9313', round: 1, levels: failLevels }),
+      );
+
+      const { queue } = buildQueue({ rootDir: root, checkOnly: true });
+      const byId = new Map(queue.stories.map((s) => [s.id, s]));
+      assert.equal(byId.get('st-9311').audit, '3/3 gates + blind review PASS (r2)');
+      assert.equal(byId.get('st-9312').audit, '3/3 gates + blind review PASS');
+      assert.equal(byId.get('st-9313').audit, null);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('selectWeeklyBatch çeşitlilik seçimi', () => {
   it('aynı yazardan en fazla 2 ve aynı türden en fazla 2 kuralını uygular', () => {
     const pool = [

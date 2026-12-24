@@ -400,6 +400,8 @@ export function validateCandidate(storyId, rootDir, appSchemas = defaultAppSchem
 export function buildCatalogEntry(story, coverRelPath, order) {
   const slugify = (t) =>
     t
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');

@@ -1,7 +1,7 @@
-=== CANLI CDN DOĞRULAMA (2026-12-24T12:26:57Z) ===
+=== CANLI CDN DOĞRULAMA (2026-12-24T12:34:03Z) ===
 raw v2/index.json: contentVersion=29, stories=257, updatedAt=2026-12-24
-jsd v2/index.json: contentVersion=26, stories=250, updatedAt=2026-11-09
+jsd v2/index.json: contentVersion=29, stories=257, updatedAt=2026-12-24
 raw v1/index.json: contentVersion=24, stories=200 (DOKUNULMADI)
-Traceback (most recent call last):
-  File "<stdin>", line 17, in <module>
-AssertionError
+raw.githubusercontent.com: 84/84 OK, hata=0
+cdn.jsdelivr.net:          84/84 OK, 50MB-limit-403=0 [], diger_hata=0 []
+SONUÇ: 7 hikaye canlıda (jsDelivr v29 + raw v29) ve 84/84 varlık doğrulandı.

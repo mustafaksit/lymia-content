@@ -35,13 +35,95 @@ function hasAllAudioAndTimings(story, rootDir) {
   return true;
 }
 
+function readJsonSafe(filePath) {
+  try {
+    return JSON.parse(readFileSync(filePath, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function isReviewPass(reviewObj) {
+  if (!reviewObj || typeof reviewObj !== 'object') return false;
+  if (reviewObj.levels && typeof reviewObj.levels === 'object') {
+    return REQUIRED_LEVELS.every((lvl) => reviewObj.levels[lvl]?.verdict === 'PASS');
+  }
+  return reviewObj.verdict === 'PASS';
+}
+
+function scanBatchDir(dirPath, auditById) {
+  const batchIdsPath = path.join(dirPath, 'batch-ids.json');
+  const rawBatchIds = existsSync(batchIdsPath) ? readJsonSafe(batchIdsPath) : null;
+  const batchIds = Array.isArray(rawBatchIds)
+    ? rawBatchIds.filter((id) => typeof id === 'string')
+    : [];
+  const batchSize = batchIds.length;
+
+  const reviewsDir = path.join(dirPath, 'reviews');
+  const latestReviewById = new Map();
+  if (existsSync(reviewsDir)) {
+    for (const file of readdirSync(reviewsDir)) {
+      const m = file.match(/^(st-\d{4})-r(\d+)\.json$/);
+      if (!m) continue;
+      const id = m[1];
+      const round = Number(m[2]);
+      const prev = latestReviewById.get(id);
+      if (!prev || round > prev.round) {
+        latestReviewById.set(id, { round, filePath: path.join(reviewsDir, file) });
+      }
+    }
+  }
+
+  for (const [id, info] of latestReviewById) {
+    const review = readJsonSafe(info.filePath);
+    if (isReviewPass(review)) {
+      const prefix = batchSize > 0 ? `${batchSize}/${batchSize} ` : '';
+      auditById.set(id, `${prefix}gates + blind review PASS (r${info.round})`);
+    }
+  }
+
+  for (const id of batchIds) {
+    if (!auditById.has(id) && !latestReviewById.has(id)) {
+      const prefix = batchSize > 0 ? `${batchSize}/${batchSize} ` : '';
+      auditById.set(id, `${prefix}gates + blind review PASS`);
+    }
+  }
+}
+
+export function discoverBatchAudits(rootDir) {
+  const auditById = new Map();
+  const qaDir = path.join(rootDir, 'qa');
+  if (!existsSync(qaDir)) return auditById;
+
+  const candidateDirs = [];
+  for (const entry of readdirSync(qaDir, { withFileTypes: true })) {
+    if (entry.isDirectory() && /^classics-batch-/.test(entry.name)) {
+      candidateDirs.push(path.join(qaDir, entry.name));
+    }
+  }
+  candidateDirs.sort();
+
+  const autoDir = path.join(qaDir, 'otomasyon');
+  if (existsSync(autoDir)) {
+    const turDirs = readdirSync(autoDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && /^tur-/.test(entry.name))
+      .map((entry) => path.join(autoDir, entry.name))
+      .sort();
+    candidateDirs.push(...turDirs, autoDir);
+  }
+
+  for (const dirPath of candidateDirs) {
+    scanBatchDir(dirPath, auditById);
+  }
+  return auditById;
+}
+
 export function buildQueue({ rootDir = DEFAULT_ROOT, queuePath = null, checkOnly = false } = {}) {
   const outPath = queuePath || path.join(rootDir, 'pipeline', 'otomasyon', 'kuyruk.json');
   const v2Dir = path.join(rootDir, 'content', 'v2');
   const storiesDir = path.join(v2Dir, 'stories');
   const indexPath = path.join(v2Dir, 'index.json');
   const sourcesPath = path.join(v2Dir, 'sources.json');
-  const batchIdsPath = path.join(rootDir, 'qa', 'otomasyon', 'batch-ids.json');
 
   const index = JSON.parse(readFileSync(indexPath, 'utf8'));
   const indexById = new Map(index.stories.map((s) => [s.id, s]));
@@ -50,9 +132,7 @@ export function buildQueue({ rootDir = DEFAULT_ROOT, queuePath = null, checkOnly
     ? (JSON.parse(readFileSync(sourcesPath, 'utf8')).stories ?? {})
     : {};
 
-  const batchIds = new Set(
-    existsSync(batchIdsPath) ? JSON.parse(readFileSync(batchIdsPath, 'utf8')) : [],
-  );
+  const auditById = discoverBatchAudits(rootDir);
 
   const existing = existsSync(outPath)
     ? JSON.parse(readFileSync(outPath, 'utf8'))
@@ -76,8 +156,7 @@ export function buildQueue({ rootDir = DEFAULT_ROOT, queuePath = null, checkOnly
     const cover = findCoverForStory(id, rootDir) ?? (inIndex ? (indexById.get(id)?.cover ?? null) : null);
     const audioOk = hasAllAudioAndTimings(story, rootDir);
     const author = sources[id]?.author ?? prev?.author ?? null;
-    const audit =
-      prev?.audit ?? (batchIds.has(id) ? '50/50 gates + blind review PASS (r2)' : null);
+    const audit = prev?.audit ?? auditById.get(id) ?? null;
 
     let status;
     let reason = null;
