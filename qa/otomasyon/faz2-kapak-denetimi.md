@@ -37,3 +37,21 @@
 - `gemini-auto-create-script` hazır JSON paketi: `qa/otomasyon/kalan-kapaklar-gemini-script.json`
 - İçe aktarma komutu:
   `node pipeline/import-covers-v2.mjs --src <KLASOR> --ids st-0323,... --allow-unlisted && node pipeline/otomasyon/kuyruk-olustur.mjs`
+
+## 2. Dalga Bağımsız Kapak Denetimi (24 Aralık 2026 — 8 Yeni Kapak)
+
+- Görsel kanıt: `qa/otomasyon/covers-audit-sheet-2.webp`
+- 10 görsel üretildi (2 yeniden deneme: `st-0323` çatı/kalabalık düzeltmesi, `st-0340` 1814 liman düzeltmesi), 8/8 bağımsız Kapak Denetçisi'nden 6/6 geçti; ardından ücretsiz kota doldu (`429 RESOURCE_EXHAUSTED`, ~00:03 TSİ yenilenme).
+
+| ID | Hikaye | Sonuç | Dosya |
+|---|---|---|---|
+| `st-0323` | The Swiss Family Robinson | **GEÇTİ (6/6)** | `content/v2/covers/st-0323-7164408e.webp` (196 KB) |
+| `st-0328` | Sadko and the Sea King | **GEÇTİ (6/6)** | `content/v2/covers/st-0328-e7127801.webp` (215 KB) |
+| `st-0329` | Thor's Journey to Utgard | **GEÇTİ (6/6)** | `content/v2/covers/st-0329-1b7c4ceb.webp` (188 KB) |
+| `st-0332` | A Case of Identity | **GEÇTİ (6/6)** | `content/v2/covers/st-0332-3f9094ca.webp` (185 KB) |
+| `st-0333` | The Naval Treaty | **GEÇTİ (6/6)** | `content/v2/covers/st-0333-c53fc49a.webp` (193 KB) |
+| `st-0339` | Sense and Sensibility | **GEÇTİ (6/6)** | `content/v2/covers/st-0339-505d99b0.webp` (192 KB) |
+| `st-0340` | Persuasion | **GEÇTİ (6/6)** | `content/v2/covers/st-0340-687c4659.webp` (168 KB) |
+| `st-0343` | Little Lord Fauntleroy | **GEÇTİ (6/6)** | `content/v2/covers/st-0343-6691e02e.webp` (162 KB) |
+
+**Toplam durum:** 15/50 kapak tamamlandı (7 yayında, 8 kuyrukta `hazır`), 35 kapak kaldı.
