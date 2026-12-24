@@ -113,6 +113,16 @@ export function isTransientCdnStatus(status) {
   return status === 403 || status === 429 || status >= 500;
 }
 
+export async function isJsdelivrSizeLimit403(res) {
+  if (!res || res.status !== 403 || typeof res.text !== 'function') return false;
+  try {
+    const body = await res.text();
+    return /Package size exceeded/i.test(body);
+  } catch {
+    return false;
+  }
+}
+
 export async function fetchWithRetry(url, fetchImpl, opts = {}) {
   const { retryDelayMs = 1500, ...fetchInit } = opts;
   const init = { cache: 'no-store', ...fetchInit };
@@ -150,6 +160,9 @@ async function verifyRemoteMp3(url, fetchImpl, opts = {}) {
     return { ok: false, state: 'unreachable', reason: `Ağ hatası: ${err.message}` };
   }
   if (!res.ok) {
+    if (await isJsdelivrSizeLimit403(res)) {
+      return { ok: false, state: 'size_limit_403', reason: 'HTTP 403 (Package size exceeded)' };
+    }
     if (isTransientCdnStatus(res.status) || res.status !== 404) {
       return { ok: false, state: 'unreachable', reason: `HTTP ${res.status}` };
     }
@@ -164,7 +177,8 @@ async function verifyRemoteMp3(url, fetchImpl, opts = {}) {
 
 /**
  * Verilen URL tabanında (raw veya jsDelivr) yeni contentVersion ve tüm yeni hikaye varlıklarını doğrular.
- * Dönen state: 'ok' | 'stale' | 'corrupt' | 'unreachable'
+ * verifiedSet verilirse daha önceki poll turunda HTTP 200 + geçerli içerikle doğrulanan relPath'ler atlanır.
+ * Dönen state: 'ok' | 'stale' | 'corrupt' | 'unreachable' | 'size_limit_403'
  */
 export async function verifyRemoteRelease(
   baseUrlFn,
@@ -173,117 +187,223 @@ export async function verifyRemoteRelease(
   fetchImpl = globalThis.fetch,
   opts = {},
 ) {
-  const { retryDelayMs = 1500 } = opts;
-  let idxRes;
-  try {
-    idxRes = await fetchWithRetry(baseUrlFn('content/v2/index.json'), fetchImpl, { retryDelayMs });
-  } catch (err) {
-    return { state: 'unreachable', reason: `index.json erişilemedi: ${err.message}` };
-  }
-  if (!idxRes.ok) {
-    return { state: 'unreachable', reason: `index.json HTTP ${idxRes.status}` };
-  }
+  const { retryDelayMs = 1500, verifiedSet = null } =
+    opts instanceof Set ? { verifiedSet: opts } : opts;
 
-  let idx;
-  try {
-    idx = await idxRes.json();
-  } catch (err) {
-    return { state: 'corrupt', reason: `index.json parse hatası: ${err.message}` };
-  }
+  const indexRelPath = 'content/v2/index.json';
+  let byId = null;
+  let verifiedVersion = expectedVersion;
 
-  if (typeof idx?.contentVersion !== 'number' || idx.contentVersion < expectedVersion) {
-    return { state: 'stale', version: idx?.contentVersion ?? null };
-  }
-
-  if (!appSchemas.safeParseIndex(idx)) {
-    return { state: 'corrupt', reason: 'Canlı index.json uygulama şemasından geçmedi' };
-  }
-
-  const byId = new Map(idx.stories.map((s) => [s.id, s]));
-  for (const v of validatedCandidates) {
-    const entry = byId.get(v.id);
-    if (!entry) {
-      return { state: 'corrupt', reason: `Canlı index.json içinde hikaye eksik: ${v.id}` };
+  if (!verifiedSet?.has(indexRelPath)) {
+    let idxRes;
+    try {
+      idxRes = await fetchWithRetry(baseUrlFn(indexRelPath), fetchImpl, { retryDelayMs });
+    } catch (err) {
+      return { state: 'unreachable', indexVerified: false, reason: `index.json erişilemedi: ${err.message}` };
     }
+    if (!idxRes.ok) {
+      if (await isJsdelivrSizeLimit403(idxRes)) {
+        return {
+          state: 'size_limit_403',
+          indexVerified: false,
+          reason: 'index.json HTTP 403 (Package size exceeded)',
+        };
+      }
+      return { state: 'unreachable', indexVerified: false, reason: `index.json HTTP ${idxRes.status}` };
+    }
+
+    let idx;
+    try {
+      idx = await idxRes.json();
+    } catch (err) {
+      return { state: 'corrupt', reason: `index.json parse hatası: ${err.message}` };
+    }
+
+    if (typeof idx?.contentVersion !== 'number' || idx.contentVersion < expectedVersion) {
+      return { state: 'stale', indexVerified: false, version: idx?.contentVersion ?? null };
+    }
+
+    if (!appSchemas.safeParseIndex(idx)) {
+      return { state: 'corrupt', reason: 'Canlı index.json uygulama şemasından geçmedi' };
+    }
+
+    byId = new Map(idx.stories.map((s) => [s.id, s]));
+    for (const v of validatedCandidates) {
+      if (!byId.get(v.id)) {
+        return { state: 'corrupt', reason: `Canlı index.json içinde hikaye eksik: ${v.id}` };
+      }
+    }
+    verifiedVersion = idx.contentVersion;
+    verifiedSet?.add(indexRelPath);
+  }
+
+  const sizeLimitFailures = [];
+  const unreachableFailures = [];
+
+  for (const v of validatedCandidates) {
+    const entry = byId?.get(v.id);
+    const coverEntryPath = entry?.cover ?? v.coverRelPath;
 
     // Hikaye JSON
-    let stRes;
-    try {
-      stRes = await fetchWithRetry(baseUrlFn(`content/v2/stories/${v.id}.json`), fetchImpl, { retryDelayMs });
-    } catch (err) {
-      return { state: 'unreachable', reason: `Hikaye JSON erişilemedi (${v.id}): ${err.message}` };
-    }
-    if (!stRes.ok) {
-      if (isTransientCdnStatus(stRes.status) || stRes.status !== 404) {
-        return { state: 'unreachable', reason: `Hikaye JSON HTTP ${stRes.status}: ${v.id}` };
+    const storyRelPath = `content/v2/stories/${v.id}.json`;
+    let stJson = null;
+    if (verifiedSet?.has(storyRelPath)) {
+      stJson = v.story;
+    } else {
+      let stRes;
+      try {
+        stRes = await fetchWithRetry(baseUrlFn(storyRelPath), fetchImpl, { retryDelayMs });
+      } catch (err) {
+        unreachableFailures.push({ path: storyRelPath, reason: `Hikaye JSON erişilemedi (${v.id}): ${err.message}` });
       }
-      return { state: 'corrupt', reason: `Hikaye JSON HTTP ${stRes.status}: ${v.id}` };
-    }
-    let stJson;
-    try {
-      stJson = await stRes.json();
-    } catch {
-      return { state: 'corrupt', reason: `Hikaye JSON bozuk: ${v.id}` };
-    }
-    if (!appSchemas.safeParseStory(stJson)) {
-      return { state: 'corrupt', reason: `Canlı hikaye şema hatası: ${v.id}` };
+      if (stRes) {
+        if (!stRes.ok) {
+          if (await isJsdelivrSizeLimit403(stRes)) {
+            sizeLimitFailures.push({
+              path: storyRelPath,
+              reason: `Hikaye JSON HTTP 403 (Package size exceeded): ${v.id}`,
+            });
+          } else if (isTransientCdnStatus(stRes.status) || stRes.status !== 404) {
+            unreachableFailures.push({ path: storyRelPath, reason: `Hikaye JSON HTTP ${stRes.status}: ${v.id}` });
+          } else {
+            return { state: 'corrupt', reason: `Hikaye JSON HTTP ${stRes.status}: ${v.id}` };
+          }
+        } else {
+          try {
+            stJson = await stRes.json();
+          } catch {
+            return { state: 'corrupt', reason: `Hikaye JSON bozuk: ${v.id}` };
+          }
+          if (!appSchemas.safeParseStory(stJson)) {
+            return { state: 'corrupt', reason: `Canlı hikaye şema hatası: ${v.id}` };
+          }
+          for (const lvl of REQUIRED_LEVELS) {
+            if (!stJson.levels?.[lvl]) {
+              return { state: 'corrupt', reason: `Canlı hikayede seviye eksik: ${v.id}/${lvl}` };
+            }
+          }
+          verifiedSet?.add(storyRelPath);
+        }
+      }
     }
 
     // Kapak WebP
-    let covRes;
-    try {
-      covRes = await fetchWithRetry(baseUrlFn(`content/v2/${entry.cover}`), fetchImpl, { retryDelayMs });
-    } catch (err) {
-      return { state: 'unreachable', reason: `Kapak erişilemedi (${entry.cover}): ${err.message}` };
-    }
-    if (!covRes.ok) {
-      if (isTransientCdnStatus(covRes.status) || covRes.status !== 404) {
-        return { state: 'unreachable', reason: `Kapak HTTP ${covRes.status}: ${entry.cover}` };
+    const coverRelPath = `content/v2/${coverEntryPath}`;
+    if (!verifiedSet?.has(coverRelPath)) {
+      let covRes;
+      try {
+        covRes = await fetchWithRetry(baseUrlFn(coverRelPath), fetchImpl, { retryDelayMs });
+      } catch (err) {
+        unreachableFailures.push({ path: coverRelPath, reason: `Kapak erişilemedi (${coverEntryPath}): ${err.message}` });
       }
-      return { state: 'corrupt', reason: `Kapak HTTP ${covRes.status}: ${entry.cover}` };
-    }
-    const covBuf = Buffer.from(await covRes.arrayBuffer());
-    if (covBuf.length === 0 || !hasValidWebpHeader(covBuf)) {
-      return { state: 'corrupt', reason: `Kapak geçersiz WebP: ${entry.cover}` };
+      if (covRes) {
+        if (!covRes.ok) {
+          if (await isJsdelivrSizeLimit403(covRes)) {
+            sizeLimitFailures.push({
+              path: coverRelPath,
+              reason: `Kapak HTTP 403 (Package size exceeded): ${coverEntryPath}`,
+            });
+          } else if (isTransientCdnStatus(covRes.status) || covRes.status !== 404) {
+            unreachableFailures.push({ path: coverRelPath, reason: `Kapak HTTP ${covRes.status}: ${coverEntryPath}` });
+          } else {
+            return { state: 'corrupt', reason: `Kapak HTTP ${covRes.status}: ${coverEntryPath}` };
+          }
+        } else {
+          const covBuf = Buffer.from(await covRes.arrayBuffer());
+          if (covBuf.length === 0 || !hasValidWebpHeader(covBuf)) {
+            return { state: 'corrupt', reason: `Kapak geçersiz WebP: ${coverEntryPath}` };
+          }
+          verifiedSet?.add(coverRelPath);
+        }
+      }
     }
 
     // 5 seviye MP3 + timings
+    const levelsSource = stJson ?? v.story;
     for (const lvl of REQUIRED_LEVELS) {
-      const lv = stJson.levels[lvl];
+      const lv = levelsSource?.levels?.[lvl];
       if (!lv) {
         return { state: 'corrupt', reason: `Canlı hikayede seviye eksik: ${v.id}/${lvl}` };
       }
-      const mp3Check = await verifyRemoteMp3(baseUrlFn(`content/${lv.audio}`), fetchImpl, { retryDelayMs });
-      if (!mp3Check.ok) {
-        return {
-          state: mp3Check.state ?? 'corrupt',
-          reason: `MP3 hatası (${v.id}/${lvl}): ${mp3Check.reason}`,
-        };
-      }
-      let timRes;
-      try {
-        timRes = await fetchWithRetry(baseUrlFn(`content/${lv.wordTimings}`), fetchImpl, { retryDelayMs });
-      } catch (err) {
-        return { state: 'unreachable', reason: `Timings erişilemedi (${v.id}/${lvl}): ${err.message}` };
-      }
-      if (!timRes.ok) {
-        if (isTransientCdnStatus(timRes.status) || timRes.status !== 404) {
-          return { state: 'unreachable', reason: `Timings HTTP ${timRes.status}: ${v.id}/${lvl}` };
+
+      const mp3RelPath = `content/${lv.audio}`;
+      if (!verifiedSet?.has(mp3RelPath)) {
+        const mp3Check = await verifyRemoteMp3(baseUrlFn(mp3RelPath), fetchImpl, { retryDelayMs });
+        if (mp3Check.ok) {
+          verifiedSet?.add(mp3RelPath);
+        } else if (mp3Check.state === 'corrupt') {
+          return { state: 'corrupt', reason: `MP3 hatası (${v.id}/${lvl}): ${mp3Check.reason}` };
+        } else if (mp3Check.state === 'size_limit_403') {
+          sizeLimitFailures.push({ path: mp3RelPath, reason: `MP3 hatası (${v.id}/${lvl}): ${mp3Check.reason}` });
+        } else {
+          unreachableFailures.push({ path: mp3RelPath, reason: `MP3 hatası (${v.id}/${lvl}): ${mp3Check.reason}` });
         }
-        return { state: 'corrupt', reason: `Timings HTTP ${timRes.status}: ${v.id}/${lvl}` };
       }
-      try {
-        const timJson = await timRes.json();
-        if (!Array.isArray(timJson) || timJson.length === 0) {
-          return { state: 'corrupt', reason: `Timings boş veya geçersiz: ${v.id}/${lvl}` };
+
+      const timRelPath = `content/${lv.wordTimings}`;
+      if (!verifiedSet?.has(timRelPath)) {
+        let timRes;
+        try {
+          timRes = await fetchWithRetry(baseUrlFn(timRelPath), fetchImpl, { retryDelayMs });
+        } catch (err) {
+          unreachableFailures.push({
+            path: timRelPath,
+            reason: `Timings erişilemedi (${v.id}/${lvl}): ${err.message}`,
+          });
         }
-      } catch {
-        return { state: 'corrupt', reason: `Timings JSON bozuk: ${v.id}/${lvl}` };
+        if (timRes) {
+          if (!timRes.ok) {
+            if (await isJsdelivrSizeLimit403(timRes)) {
+              sizeLimitFailures.push({
+                path: timRelPath,
+                reason: `Timings HTTP 403 (Package size exceeded): ${v.id}/${lvl}`,
+              });
+            } else if (isTransientCdnStatus(timRes.status) || timRes.status !== 404) {
+              unreachableFailures.push({
+                path: timRelPath,
+                reason: `Timings HTTP ${timRes.status}: ${v.id}/${lvl}`,
+              });
+            } else {
+              return { state: 'corrupt', reason: `Timings HTTP ${timRes.status}: ${v.id}/${lvl}` };
+            }
+          } else {
+            try {
+              const timJson = await timRes.json();
+              if (!Array.isArray(timJson) || timJson.length === 0) {
+                return { state: 'corrupt', reason: `Timings boş veya geçersiz: ${v.id}/${lvl}` };
+              }
+            } catch {
+              return { state: 'corrupt', reason: `Timings JSON bozuk: ${v.id}/${lvl}` };
+            }
+            verifiedSet?.add(timRelPath);
+          }
+        }
       }
     }
   }
 
-  return { state: 'ok', version: idx.contentVersion };
+  if (unreachableFailures.length > 0) {
+    return {
+      state: 'unreachable',
+      indexVerified: true,
+      version: verifiedVersion,
+      reason: unreachableFailures[0].reason,
+      failedPaths: [...unreachableFailures, ...sizeLimitFailures].map((f) => f.path),
+    };
+  }
+
+  if (sizeLimitFailures.length > 0) {
+    return {
+      state: 'size_limit_403',
+      indexVerified: true,
+      version: verifiedVersion,
+      reason: sizeLimitFailures[0].reason,
+      failedCount: sizeLimitFailures.length,
+      failedPaths: sizeLimitFailures.map((f) => f.path),
+    };
+  }
+
+  return { state: 'ok', indexVerified: true, version: verifiedVersion };
 }
 
 export async function runWeeklyPublish(opts = {}) {
@@ -616,12 +736,17 @@ export async function runWeeklyPublish(opts = {}) {
     let lastRawState = { state: 'stale' };
     let lastCdnState = { state: 'stale' };
     let pollCycle = 0;
+    let cdnSizeLimitPolls = 0;
+    const rawVerifiedSet = new Set();
+    const cdnVerifiedSet = new Set();
 
     while (true) {
       pollCycle += 1;
 
       if (!rawVerified) {
-        lastRawState = await verifyRemoteRelease(cdn.raw, newIndex.contentVersion, validated, fetchImpl);
+        lastRawState = await verifyRemoteRelease(cdn.raw, newIndex.contentVersion, validated, fetchImpl, {
+          verifiedSet: rawVerifiedSet,
+        });
         if (lastRawState.state === 'ok') {
           rawVerified = true;
         } else if (lastRawState.state === 'corrupt') {
@@ -643,7 +768,9 @@ export async function runWeeklyPublish(opts = {}) {
         }
       }
 
-      lastCdnState = await verifyRemoteRelease(cdn.jsdelivr, newIndex.contentVersion, validated, fetchImpl);
+      lastCdnState = await verifyRemoteRelease(cdn.jsdelivr, newIndex.contentVersion, validated, fetchImpl, {
+        verifiedSet: cdnVerifiedSet,
+      });
       if (lastCdnState.state === 'ok') {
         status = 'published';
         cdnStatus = `Geçti (jsDelivr v${lastCdnState.version}, ${publishedIds.length} hikaye + kapak + 5 seviye ses/timings doğrulandı)`;
@@ -668,8 +795,25 @@ export async function runWeeklyPublish(opts = {}) {
         break;
       }
 
+      if (lastCdnState.state === 'size_limit_403' && lastCdnState.indexVerified) {
+        cdnSizeLimitPolls += 1;
+        if (rawVerified && cdnSizeLimitPolls >= 2) {
+          const ver = lastCdnState.version ?? newIndex.contentVersion;
+          status = 'published';
+          cdnStatus = `Geçti (jsDelivr v${ver} + raw.githubusercontent.com yedeği; jsDelivr 50MB paket sınırı nedeniyle birkaç varlık mirror ile doğrulandı)`;
+          break;
+        }
+      } else {
+        cdnSizeLimitPolls = 0;
+      }
+
       if (Date.now() >= deadline) {
-        if (rawVerified && (lastCdnState.state === 'stale' || lastCdnState.state === 'unreachable')) {
+        if (
+          rawVerified &&
+          (lastCdnState.state === 'stale' ||
+            lastCdnState.state === 'unreachable' ||
+            lastCdnState.state === 'size_limit_403')
+        ) {
           // Yalnızca jsDelivr eski sürümde veya geçici erişim gecikmesinde kaldı, raw sağlam -> GERİ ALMA YAPMA!
           status = 'published_cdn_delay';
           cdnStatus =
@@ -686,7 +830,8 @@ export async function runWeeklyPublish(opts = {}) {
 
       await sleep(pollIntervalSec * 1000);
       if (pollCycle % 4 === 0) {
-        await purgeAssets(cdn, assetPaths, fetchImpl);
+        const toPurge = assetPaths.filter((p) => !cdnVerifiedSet.has(p));
+        await purgeAssets(cdn, toPurge.length > 0 ? toPurge : assetPaths, fetchImpl);
       }
     }
   }

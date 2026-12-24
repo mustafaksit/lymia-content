@@ -7,7 +7,12 @@ import { describe, it } from 'node:test';
 
 import * as appSchemas from './app-schemas.mjs';
 import { runRollback } from './geri-al.mjs';
-import { isTransientCdnStatus, runWeeklyPublish, verifyRemoteRelease } from './haftalik-yayin.mjs';
+import {
+  isJsdelivrSizeLimit403,
+  isTransientCdnStatus,
+  runWeeklyPublish,
+  verifyRemoteRelease,
+} from './haftalik-yayin.mjs';
 import { buildQueue } from './kuyruk-olustur.mjs';
 import {
   REQUIRED_LEVELS,
@@ -577,6 +582,182 @@ describe('haftalik-yayin + geri-al uçtan uca entegrasyon (geçici dizin)', () =
         retryDelayMs: 0,
       });
       assert.equal(rBrokenJson.state, 'corrupt');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('verifyRemoteRelease verifiedSet ile kısmi ilerlemeyi korur ve 2. turda yalnız kalan URL leri kontrol eder', async () => {
+    const root = createTempWorkspace([{ id: 'st-9203' }]);
+    try {
+      const valid = validateCandidate('st-9203', root, appSchemas, { checkFfprobe: false });
+      const oldIdx = JSON.parse(readFileSync(path.join(root, 'content/v2/index.json'), 'utf8'));
+      const newIdx = structuredClone(oldIdx);
+      newIdx.contentVersion = 27;
+      newIdx.stories.push(buildCatalogEntry(valid.story, valid.coverRelPath, 2));
+
+      const verifiedSet = new Set();
+      let round = 1;
+      const requestedByRound = { 1: [], 2: [] };
+      const sizeLimitBody = 'Package size exceeded the configured limit of 50 MB.';
+
+      const partialFetch = async (url, init) => {
+        requestedByRound[round].push(url);
+        if (round === 1 && (url.endsWith('.webp') || url.endsWith('/c1/st-9203.mp3'))) {
+          return { ok: false, status: 403, text: async () => sizeLimitBody };
+        }
+        if (url.endsWith('content/v2/index.json')) return { ok: true, status: 200, json: async () => newIdx };
+        if (url.endsWith('st-9203.json')) return { ok: true, status: 200, json: async () => valid.story };
+        if (url.endsWith('.webp')) return { ok: true, status: 200, arrayBuffer: async () => fakeWebpBuffer() };
+        if (url.endsWith('.mp3')) {
+          if (init?.method === 'HEAD') return { ok: true, status: 200, headers: new Headers({ 'content-length': '4096' }) };
+          return { ok: true, status: 200, arrayBuffer: async () => fakeMp3Buffer() };
+        }
+        if (url.endsWith('.timings.json')) {
+          return { ok: true, status: 200, json: async () => [{ word: 'Tom', start: 0.1, end: 0.3 }] };
+        }
+        return { ok: false, status: 404 };
+      };
+
+      const r1 = await verifyRemoteRelease(
+        (p) => `https://cdn.jsdelivr.net/gh/x/y@main/${p}`,
+        27,
+        [valid],
+        partialFetch,
+        { retryDelayMs: 0, verifiedSet },
+      );
+      assert.equal(r1.state, 'size_limit_403');
+      assert.equal(r1.indexVerified, true);
+      assert.equal(r1.failedCount, 2);
+      assert.equal(verifiedSet.has('content/v2/index.json'), true);
+      assert.equal(verifiedSet.has('content/v2/stories/st-9203.json'), true);
+      assert.equal(verifiedSet.has(`content/v2/${valid.coverRelPath}`), false);
+      assert.equal(verifiedSet.has('content/audio/c1/st-9203.mp3'), false);
+      assert.equal(verifiedSet.has('content/audio/a1/st-9203.mp3'), true);
+      assert.equal(verifiedSet.size, 11); // index + story + 4 mp3 + 5 timings
+
+      round = 2;
+      const r2 = await verifyRemoteRelease(
+        (p) => `https://cdn.jsdelivr.net/gh/x/y@main/${p}`,
+        27,
+        [valid],
+        partialFetch,
+        { retryDelayMs: 0, verifiedSet },
+      );
+      assert.equal(r2.state, 'ok');
+      assert.equal(r2.version, 27);
+      assert.equal(verifiedSet.size, 13);
+      assert.deepEqual(
+        [...new Set(requestedByRound[2])].sort(),
+        [
+          'https://cdn.jsdelivr.net/gh/x/y@main/content/audio/c1/st-9203.mp3',
+          `https://cdn.jsdelivr.net/gh/x/y@main/content/v2/${valid.coverRelPath}`,
+        ].sort(),
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('Package size exceeded 403 gövdesi size_limit_403 olarak tanınır; 404 yine corrupt, düz 403 unreachable kalır', async () => {
+    assert.equal(
+      await isJsdelivrSizeLimit403({
+        status: 403,
+        text: async () => 'Package size exceeded the configured limit of 50 MB.',
+      }),
+      true,
+    );
+    assert.equal(await isJsdelivrSizeLimit403({ status: 403, text: async () => 'Forbidden' }), false);
+    assert.equal(await isJsdelivrSizeLimit403({ status: 403 }), false);
+    assert.equal(
+      await isJsdelivrSizeLimit403({ status: 404, text: async () => 'Package size exceeded' }),
+      false,
+    );
+
+    const root = createTempWorkspace([{ id: 'st-9204' }]);
+    try {
+      const valid = validateCandidate('st-9204', root, appSchemas, { checkFfprobe: false });
+      const oldIdx = JSON.parse(readFileSync(path.join(root, 'content/v2/index.json'), 'utf8'));
+      const newIdx = structuredClone(oldIdx);
+      newIdx.contentVersion = 27;
+      newIdx.stories.push(buildCatalogEntry(valid.story, valid.coverRelPath, 2));
+
+      const sizeLimit403 = () => ({
+        ok: false,
+        status: 403,
+        text: async () => 'Package size exceeded the configured limit of 50 MB.',
+      });
+
+      const okFetch = async (url, init) => {
+        if (url.endsWith('content/v2/index.json')) return { ok: true, status: 200, json: async () => newIdx };
+        if (url.endsWith('st-9204.json')) return { ok: true, status: 200, json: async () => valid.story };
+        if (url.endsWith('.webp')) return { ok: true, status: 200, arrayBuffer: async () => fakeWebpBuffer() };
+        if (url.endsWith('.mp3')) {
+          if (init?.method === 'HEAD') return { ok: true, status: 200, headers: new Headers({ 'content-length': '4096' }) };
+          return { ok: true, status: 200, arrayBuffer: async () => fakeMp3Buffer() };
+        }
+        if (url.endsWith('.timings.json')) {
+          return { ok: true, status: 200, json: async () => [{ word: 'Tom', start: 0.1, end: 0.3 }] };
+        }
+        return { ok: false, status: 404 };
+      };
+
+      // Her varlık türünde Package size exceeded 403 -> size_limit_403 (indexVerified: true)
+      for (const [label, matcher] of [
+        ['story', (u) => u.endsWith('st-9204.json')],
+        ['cover', (u) => u.endsWith('.webp')],
+        ['mp3', (u) => u.endsWith('/b2/st-9204.mp3')],
+        ['timings', (u) => u.endsWith('/b2/st-9204.timings.json')],
+      ]) {
+        const res = await verifyRemoteRelease(
+          (p) => `https://cdn.jsdelivr.net/gh/x/y@main/${p}`,
+          27,
+          [valid],
+          async (url, init) => (matcher(url) ? sizeLimit403() : okFetch(url, init)),
+          { retryDelayMs: 0 },
+        );
+        assert.equal(res.state, 'size_limit_403', `${label} size_limit_403 dönmeli`);
+        assert.equal(res.indexVerified, true);
+      }
+
+      // index.json'un kendisi 50MB 403 dönerse indexVerified false kalır
+      const rIdxLimit = await verifyRemoteRelease(
+        (p) => `https://cdn.jsdelivr.net/gh/x/y@main/${p}`,
+        27,
+        [valid],
+        async (url, init) => (url.endsWith('index.json') ? sizeLimit403() : okFetch(url, init)),
+        { retryDelayMs: 0 },
+      );
+      assert.equal(rIdxLimit.state, 'size_limit_403');
+      assert.equal(rIdxLimit.indexVerified, false);
+
+      // Bir varlık size_limit_403 iken başka bir varlık 404 ise hâlâ anında corrupt dönmeli
+      const rMixed404 = await verifyRemoteRelease(
+        (p) => `https://cdn.jsdelivr.net/gh/x/y@main/${p}`,
+        27,
+        [valid],
+        async (url, init) => {
+          if (url.endsWith('.webp')) return sizeLimit403();
+          if (url.endsWith('/c1/st-9204.mp3')) return { ok: false, status: 404 };
+          return okFetch(url, init);
+        },
+        { retryDelayMs: 0 },
+      );
+      assert.equal(rMixed404.state, 'corrupt');
+
+      // Bir varlık size_limit_403 iken başka bir varlık 503 ise unreachable dönmeli
+      const rMixed503 = await verifyRemoteRelease(
+        (p) => `https://cdn.jsdelivr.net/gh/x/y@main/${p}`,
+        27,
+        [valid],
+        async (url, init) => {
+          if (url.endsWith('.webp')) return sizeLimit403();
+          if (url.endsWith('/c1/st-9204.timings.json')) return { ok: false, status: 503 };
+          return okFetch(url, init);
+        },
+        { retryDelayMs: 0 },
+      );
+      assert.equal(rMixed503.state, 'unreachable');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

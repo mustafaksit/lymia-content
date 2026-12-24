@@ -1,0 +1,7 @@
+=== CANLI CDN DOĞRULAMA (2026-12-24T12:26:57Z) ===
+raw v2/index.json: contentVersion=29, stories=257, updatedAt=2026-12-24
+jsd v2/index.json: contentVersion=26, stories=250, updatedAt=2026-11-09
+raw v1/index.json: contentVersion=24, stories=200 (DOKUNULMADI)
+Traceback (most recent call last):
+  File "<stdin>", line 17, in <module>
+AssertionError
