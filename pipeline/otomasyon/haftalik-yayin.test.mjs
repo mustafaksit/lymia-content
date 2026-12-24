@@ -7,7 +7,7 @@ import { describe, it } from 'node:test';
 
 import * as appSchemas from './app-schemas.mjs';
 import { runRollback } from './geri-al.mjs';
-import { runWeeklyPublish, verifyRemoteRelease } from './haftalik-yayin.mjs';
+import { isTransientCdnStatus, runWeeklyPublish, verifyRemoteRelease } from './haftalik-yayin.mjs';
 import { buildQueue } from './kuyruk-olustur.mjs';
 import {
   REQUIRED_LEVELS,
@@ -453,8 +453,130 @@ describe('haftalik-yayin + geri-al uçtan uca entegrasyon (geçici dizin)', () =
         if (url.endsWith('.webp')) return { ok: false, status: 404 };
         return okFetch(url, init);
       };
-      const rCorrupt = await verifyRemoteRelease((p) => `https://ex/${p}`, 27, [valid], brokenCoverFetch);
+      const rCorrupt = await verifyRemoteRelease((p) => `https://ex/${p}`, 27, [valid], brokenCoverFetch, {
+        retryDelayMs: 0,
+      });
       assert.equal(rCorrupt.state, 'corrupt');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('verifyRemoteRelease jsDelivr geçici 403/429/5xx yanıtlarını unreachable raporlar (corrupt değil), 404 ve bozuk JSON corrupt kalır', async () => {
+    assert.equal(isTransientCdnStatus(403), true);
+    assert.equal(isTransientCdnStatus(429), true);
+    assert.equal(isTransientCdnStatus(500), true);
+    assert.equal(isTransientCdnStatus(503), true);
+    assert.equal(isTransientCdnStatus(404), false);
+    assert.equal(isTransientCdnStatus(200), false);
+
+    const root = createTempWorkspace([{ id: 'st-9202' }]);
+    try {
+      const valid = validateCandidate('st-9202', root, appSchemas, { checkFfprobe: false });
+      const oldIdx = JSON.parse(readFileSync(path.join(root, 'content/v2/index.json'), 'utf8'));
+      const newIdx = structuredClone(oldIdx);
+      newIdx.contentVersion = 27;
+      newIdx.stories.push(buildCatalogEntry(valid.story, valid.coverRelPath, 2));
+
+      const okFetch = async (url, init) => {
+        if (url.endsWith('content/v2/index.json')) return { ok: true, status: 200, json: async () => newIdx };
+        if (url.endsWith('st-9202.json')) return { ok: true, status: 200, json: async () => valid.story };
+        if (url.endsWith('.webp')) return { ok: true, status: 200, arrayBuffer: async () => fakeWebpBuffer() };
+        if (url.endsWith('.mp3')) {
+          if (init?.method === 'HEAD') return { ok: true, status: 200, headers: new Headers({ 'content-length': '4096' }) };
+          return { ok: true, status: 200, arrayBuffer: async () => fakeMp3Buffer() };
+        }
+        if (url.endsWith('.timings.json')) {
+          return { ok: true, status: 200, json: async () => [{ word: 'Tom', start: 0.1, end: 0.3 }] };
+        }
+        return { ok: false, status: 404 };
+      };
+
+      // Her varlık türünde (story JSON, kapak WebP, MP3, timings) HTTP 403 -> unreachable (asla corrupt değil)
+      for (const [label, matcher] of [
+        ['story', (u) => u.endsWith('st-9202.json')],
+        ['cover', (u) => u.endsWith('.webp')],
+        ['mp3', (u) => u.endsWith('.mp3')],
+        ['timings', (u) => u.endsWith('.timings.json')],
+      ]) {
+        let calls = 0;
+        const fetch403 = async (url, init) => {
+          if (matcher(url)) {
+            calls += 1;
+            return { ok: false, status: 403 };
+          }
+          return okFetch(url, init);
+        };
+        const r403 = await verifyRemoteRelease((p) => `https://cdn.jsdelivr.net/gh/x/y@main/${p}`, 27, [valid], fetch403, {
+          retryDelayMs: 0,
+        });
+        assert.equal(r403.state, 'unreachable', `${label} HTTP 403 unreachable dönmeli`);
+        assert.notEqual(r403.state, 'corrupt');
+        assert.ok(calls >= 2, `${label} için 1 yeniden deneme yapılmalı (calls=${calls})`);
+      }
+
+      // İlk 403 sonrası yeniden denemede 200 gelirse yayın doğrulanmalı ('ok')
+      let coverAttempts = 0;
+      const flakyCoverFetch = async (url, init) => {
+        if (url.endsWith('.webp')) {
+          coverAttempts += 1;
+          if (coverAttempts === 1) return { ok: false, status: 403 };
+        }
+        return okFetch(url, init);
+      };
+      const rRecovered = await verifyRemoteRelease((p) => `https://ex/${p}`, 27, [valid], flakyCoverFetch, {
+        retryDelayMs: 0,
+      });
+      assert.equal(rRecovered.state, 'ok');
+      assert.equal(coverAttempts, 2);
+
+      // 429 ve 503 de unreachable olmalı
+      const fetch429 = async (url, init) => {
+        if (url.endsWith('.timings.json')) return { ok: false, status: 429 };
+        return okFetch(url, init);
+      };
+      const r429 = await verifyRemoteRelease((p) => `https://ex/${p}`, 27, [valid], fetch429, { retryDelayMs: 0 });
+      assert.equal(r429.state, 'unreachable');
+
+      const fetch503 = async (url, init) => {
+        if (url.endsWith('st-9202.json')) return { ok: false, status: 503 };
+        return okFetch(url, init);
+      };
+      const r503 = await verifyRemoteRelease((p) => `https://ex/${p}`, 27, [valid], fetch503, { retryDelayMs: 0 });
+      assert.equal(r503.state, 'unreachable');
+
+      // HTTP 404 hâlâ corrupt dönmeli
+      for (const matcher of [
+        (u) => u.endsWith('st-9202.json'),
+        (u) => u.endsWith('.webp'),
+        (u) => u.endsWith('.mp3'),
+        (u) => u.endsWith('.timings.json'),
+      ]) {
+        const fetch404 = async (url, init) => {
+          if (matcher(url)) return { ok: false, status: 404 };
+          return okFetch(url, init);
+        };
+        const r404 = await verifyRemoteRelease((p) => `https://ex/${p}`, 27, [valid], fetch404, { retryDelayMs: 0 });
+        assert.equal(r404.state, 'corrupt');
+      }
+
+      // HTTP 200 ama bozuk JSON hâlâ corrupt dönmeli
+      const brokenJsonFetch = async (url, init) => {
+        if (url.endsWith('st-9202.json')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => {
+              throw new SyntaxError('Unexpected token');
+            },
+          };
+        }
+        return okFetch(url, init);
+      };
+      const rBrokenJson = await verifyRemoteRelease((p) => `https://ex/${p}`, 27, [valid], brokenJsonFetch, {
+        retryDelayMs: 0,
+      });
+      assert.equal(rBrokenJson.state, 'corrupt');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

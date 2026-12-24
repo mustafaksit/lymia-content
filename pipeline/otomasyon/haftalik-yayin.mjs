@@ -109,21 +109,55 @@ async function purgeAssets(cdn, paths, fetchImpl) {
   return results;
 }
 
-async function verifyRemoteMp3(url, fetchImpl) {
+export function isTransientCdnStatus(status) {
+  return status === 403 || status === 429 || status >= 500;
+}
+
+export async function fetchWithRetry(url, fetchImpl, opts = {}) {
+  const { retryDelayMs = 1500, ...fetchInit } = opts;
+  const init = { cache: 'no-store', ...fetchInit };
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const res = await fetchImpl(url, init);
+      if (!isTransientCdnStatus(res.status) || attempt === 1) {
+        return res;
+      }
+    } catch (err) {
+      lastErr = err;
+      if (attempt === 1) throw err;
+    }
+    if (retryDelayMs > 0) await sleep(retryDelayMs);
+  }
+  throw lastErr;
+}
+
+async function verifyRemoteMp3(url, fetchImpl, opts = {}) {
+  const { retryDelayMs = 1500 } = opts;
   try {
-    const head = await fetchImpl(url, { method: 'HEAD', cache: 'no-store' });
+    const head = await fetchWithRetry(url, fetchImpl, { method: 'HEAD', retryDelayMs });
     if (head.ok) {
-      const cl = Number(head.headers.get('content-length') ?? '0');
+      const cl = Number(head.headers?.get?.('content-length') ?? '0');
       if (cl > MIN_MP3_BYTES) return { ok: true, bytes: cl };
     }
   } catch {
     // HEAD başarısızsa GET ile dene
   }
-  const res = await fetchImpl(url, { cache: 'no-store' });
-  if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
+  let res;
+  try {
+    res = await fetchWithRetry(url, fetchImpl, { retryDelayMs });
+  } catch (err) {
+    return { ok: false, state: 'unreachable', reason: `Ağ hatası: ${err.message}` };
+  }
+  if (!res.ok) {
+    if (isTransientCdnStatus(res.status) || res.status !== 404) {
+      return { ok: false, state: 'unreachable', reason: `HTTP ${res.status}` };
+    }
+    return { ok: false, state: 'corrupt', reason: `HTTP ${res.status}` };
+  }
   const ab = await res.arrayBuffer();
   if (ab.byteLength <= MIN_MP3_BYTES) {
-    return { ok: false, reason: `MP3 çok küçük (${ab.byteLength} bayt)` };
+    return { ok: false, state: 'corrupt', reason: `MP3 çok küçük (${ab.byteLength} bayt)` };
   }
   return { ok: true, bytes: ab.byteLength };
 }
@@ -132,10 +166,17 @@ async function verifyRemoteMp3(url, fetchImpl) {
  * Verilen URL tabanında (raw veya jsDelivr) yeni contentVersion ve tüm yeni hikaye varlıklarını doğrular.
  * Dönen state: 'ok' | 'stale' | 'corrupt' | 'unreachable'
  */
-export async function verifyRemoteRelease(baseUrlFn, expectedVersion, validatedCandidates, fetchImpl = globalThis.fetch) {
+export async function verifyRemoteRelease(
+  baseUrlFn,
+  expectedVersion,
+  validatedCandidates,
+  fetchImpl = globalThis.fetch,
+  opts = {},
+) {
+  const { retryDelayMs = 1500 } = opts;
   let idxRes;
   try {
-    idxRes = await fetchImpl(baseUrlFn('content/v2/index.json'), { cache: 'no-store' });
+    idxRes = await fetchWithRetry(baseUrlFn('content/v2/index.json'), fetchImpl, { retryDelayMs });
   } catch (err) {
     return { state: 'unreachable', reason: `index.json erişilemedi: ${err.message}` };
   }
@@ -166,8 +207,16 @@ export async function verifyRemoteRelease(baseUrlFn, expectedVersion, validatedC
     }
 
     // Hikaye JSON
-    const stRes = await fetchImpl(baseUrlFn(`content/v2/stories/${v.id}.json`), { cache: 'no-store' });
+    let stRes;
+    try {
+      stRes = await fetchWithRetry(baseUrlFn(`content/v2/stories/${v.id}.json`), fetchImpl, { retryDelayMs });
+    } catch (err) {
+      return { state: 'unreachable', reason: `Hikaye JSON erişilemedi (${v.id}): ${err.message}` };
+    }
     if (!stRes.ok) {
+      if (isTransientCdnStatus(stRes.status) || stRes.status !== 404) {
+        return { state: 'unreachable', reason: `Hikaye JSON HTTP ${stRes.status}: ${v.id}` };
+      }
       return { state: 'corrupt', reason: `Hikaye JSON HTTP ${stRes.status}: ${v.id}` };
     }
     let stJson;
@@ -181,8 +230,16 @@ export async function verifyRemoteRelease(baseUrlFn, expectedVersion, validatedC
     }
 
     // Kapak WebP
-    const covRes = await fetchImpl(baseUrlFn(`content/v2/${entry.cover}`), { cache: 'no-store' });
+    let covRes;
+    try {
+      covRes = await fetchWithRetry(baseUrlFn(`content/v2/${entry.cover}`), fetchImpl, { retryDelayMs });
+    } catch (err) {
+      return { state: 'unreachable', reason: `Kapak erişilemedi (${entry.cover}): ${err.message}` };
+    }
     if (!covRes.ok) {
+      if (isTransientCdnStatus(covRes.status) || covRes.status !== 404) {
+        return { state: 'unreachable', reason: `Kapak HTTP ${covRes.status}: ${entry.cover}` };
+      }
       return { state: 'corrupt', reason: `Kapak HTTP ${covRes.status}: ${entry.cover}` };
     }
     const covBuf = Buffer.from(await covRes.arrayBuffer());
@@ -196,12 +253,23 @@ export async function verifyRemoteRelease(baseUrlFn, expectedVersion, validatedC
       if (!lv) {
         return { state: 'corrupt', reason: `Canlı hikayede seviye eksik: ${v.id}/${lvl}` };
       }
-      const mp3Check = await verifyRemoteMp3(baseUrlFn(`content/${lv.audio}`), fetchImpl);
+      const mp3Check = await verifyRemoteMp3(baseUrlFn(`content/${lv.audio}`), fetchImpl, { retryDelayMs });
       if (!mp3Check.ok) {
-        return { state: 'corrupt', reason: `MP3 hatası (${v.id}/${lvl}): ${mp3Check.reason}` };
+        return {
+          state: mp3Check.state ?? 'corrupt',
+          reason: `MP3 hatası (${v.id}/${lvl}): ${mp3Check.reason}`,
+        };
       }
-      const timRes = await fetchImpl(baseUrlFn(`content/${lv.wordTimings}`), { cache: 'no-store' });
+      let timRes;
+      try {
+        timRes = await fetchWithRetry(baseUrlFn(`content/${lv.wordTimings}`), fetchImpl, { retryDelayMs });
+      } catch (err) {
+        return { state: 'unreachable', reason: `Timings erişilemedi (${v.id}/${lvl}): ${err.message}` };
+      }
       if (!timRes.ok) {
+        if (isTransientCdnStatus(timRes.status) || timRes.status !== 404) {
+          return { state: 'unreachable', reason: `Timings HTTP ${timRes.status}: ${v.id}/${lvl}` };
+        }
         return { state: 'corrupt', reason: `Timings HTTP ${timRes.status}: ${v.id}/${lvl}` };
       }
       try {
@@ -601,10 +669,13 @@ export async function runWeeklyPublish(opts = {}) {
       }
 
       if (Date.now() >= deadline) {
-        if (rawVerified && lastCdnState.state === 'stale') {
-          // Yalnızca jsDelivr eski sürümde takılı kaldı, raw sağlam -> GERİ ALMA YAPMA!
+        if (rawVerified && (lastCdnState.state === 'stale' || lastCdnState.state === 'unreachable')) {
+          // Yalnızca jsDelivr eski sürümde veya geçici erişim gecikmesinde kaldı, raw sağlam -> GERİ ALMA YAPMA!
           status = 'published_cdn_delay';
-          cdnStatus = 'Önbellek gecikmesi (raw.githubusercontent.com doğrulandı, jsDelivr bekleniyor)';
+          cdnStatus =
+            'Önbellek/CDN erişim gecikmesi (raw.githubusercontent.com doğrulandı, jsDelivr: ' +
+            (lastCdnState.reason || lastCdnState.state) +
+            ')';
         } else {
           status = 'error';
           cdnStatus = `Doğrulama zaman aşımı (raw=${lastRawState.state}, jsDelivr=${lastCdnState.state})`;
