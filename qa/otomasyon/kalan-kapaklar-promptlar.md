@@ -1,7 +1,7 @@
 # Kalan 35 Klasik Hikaye Kapak Promptları (LSS Stili)
 
 > 15 hikaye kapaklandı ve bağımsız Kapak Denetçisi'nden geçti (7 yayında, 8 kuyrukta `hazır`).
-> Kalan 35 hikaye (`kapak bekliyor`) bu dosyada listelenmiştir.
+> Kalan 28 hikaye (`kapak bekliyor`) bu dosyada listelenmiştir.
 
 ## Dosya Adlandırma ve İçe Aktarma Komutu
 
@@ -15,66 +15,6 @@ node pipeline/otomasyon/kuyruk-olustur.mjs
 `gemini-auto-create-script` hazır JSON dosyası: `qa/otomasyon/kalan-kapaklar-gemini-script.json`.
 
 ---
-## st-0330 — The Ebony Horse → `st-0330.png`
-*Genre: adventure · Moment: the prince flies the ebony horse over the city*
-
-```text
-Create a vertical 2:3 portrait illustration (1024 x 1536) for the cover of the children's story "The Ebony Horse", based on the original public-domain book, in a fresh original design that does not resemble any film or animated version.
-Scene: On a starry night, a young prince rides a gleaming black wooden horse through the sky, one hand on the small peg at its shoulder, smiling with delight as he soars high above a sleeping Persian city.
-Characters: The prince, a slim young man with dark eyes and a short dark beard, in a white silk turban with a jewel, an embroidered teal caftan and a crimson cloak streaming in the wind; the ebony horse, carved and polished black wood with golden pegs and a saddle cloth of patterned silk.
-Setting and props: An old Persian city below: turquoise-tiled domes, slender minarets, flat roofs with tiny lanterns, palm gardens and a palace with a fountain courtyard; a crescent moon and many bright stars.
-Composition: main subject large and centred in the middle of the frame, faces clearly visible; keep heads and key objects away from the top and bottom 10% (the image will be cropped to 3:4); the tops of palm fronds and a lantern-lit rooftop garden in the lower foreground; glowing domes and the desert beyond under the crescent moon in the background; slightly low view looking up at the rider.
-Light and colour: Night lit warmly by moonlight, stars and golden lamps; deep indigo, turquoise, gold and crimson.
-Calibration note: use richly saturated, punchy sunny colours with strong warm contrast (never pale or washed-out pastel), confident medium-bold dark-brown cartoon outlines of even weight, smooth simplified surfaces, and keep all faces, heads, hats, and roofs well below the top 10% edge for safe 3:4 cropping.
-Style: a bright, cheerful children's storybook illustration in a clean cartoon picture-book style. Every shape has a clear, smooth dark-brown outline of even weight; forms are simple and rounded; colours are smooth gouache-like fills with soft, simple shading and gentle highlights. Bright, saturated, sunny colours with high clarity and warm natural light. Characters are cute and friendly, with large expressive eyes, simple rounded faces, smooth skin and rosy cheeks. Medium level of detail: a handful of clear storytelling props, easy to read even as a small thumbnail, with an uncluttered background. Layered depth: leafy plants, flowers or small objects in the foreground, the main subject in the middle, a simple bright setting behind. Mood: cheerful, cozy and safe for children aged 4 and up. Full-bleed: the painting fills the whole canvas edge to edge, with no border, frame, vignette or white margin.
-Avoid: fine cross-hatching, etching or engraving lines, hyper-detailed textures, realistic wrinkles or aged skin, sepia or muted vintage tones, photorealism, 3D render, anime or manga style, flat vector art; any text, letters, numbers, logos, signatures or watermarks (signs and books stay blank or pictorial); anything scary, violent or sad; an overall dark image (night scenes still glow with warm lamps, moonlight and stars).
-```
-
-## st-0334 — The Stolen White Elephant → `st-0334.png`
-*Genre: mystery · Moment: the sleeping white elephant in the cellar*
-
-```text
-Create a vertical 2:3 portrait illustration (1024 x 1536) for the cover of the children's story "The Stolen White Elephant", based on the original public-domain book, in a fresh original design that does not resemble any film or animated version.
-Scene: Deep in a vaulted basement under police headquarters, a famous detective proudly holds up a lantern to reveal a huge white elephant fast asleep in the farthest corner, while a crowd of astonished detectives peers in behind him.
-Characters: Inspector Blunt, a calm, heavy man with grey side-whiskers and a satisfied smile, in a long dark overcoat and bowler hat; the elephant, gentle and very large, pale cream-white, with a red-and-gold Siamese saddle cloth and a little tassel on its head; detectives in bowler hats behind.
-Setting and props: An 1880s New York basement of red brick arches; stacks of old wooden boxes, a heap of nibbled books beside the elephant, cabbages, a ledger and telegrams spilling from Blunt's pocket, a stone stairway with light.
-Composition: main subject large and centred in the middle of the frame, faces clearly visible; keep heads and key objects away from the top and bottom 10% (the image will be cropped to 3:4); crates, a dropped bowler hat and a cabbage in the lower foreground; the doorway full of curious faces and the lit stairs in the background; slightly low view.
-Light and colour: Warm lantern glow and light from the stairs; brick red, ivory, gold and deep blue.
-Calibration note: use richly saturated, punchy sunny colours with strong warm contrast (never pale or washed-out pastel), confident medium-bold dark-brown cartoon outlines of even weight, smooth simplified surfaces, and keep all faces, heads, hats, and roofs well below the top 10% edge for safe 3:4 cropping.
-Style: a bright, cheerful children's storybook illustration in a clean cartoon picture-book style. Every shape has a clear, smooth dark-brown outline of even weight; forms are simple and rounded; colours are smooth gouache-like fills with soft, simple shading and gentle highlights. Bright, saturated, sunny colours with high clarity and warm natural light. Characters are cute and friendly, with large expressive eyes, simple rounded faces, smooth skin and rosy cheeks. Medium level of detail: a handful of clear storytelling props, easy to read even as a small thumbnail, with an uncluttered background. Layered depth: leafy plants, flowers or small objects in the foreground, the main subject in the middle, a simple bright setting behind. Mood: cheerful, cozy and safe for children aged 4 and up. Full-bleed: the painting fills the whole canvas edge to edge, with no border, frame, vignette or white margin.
-Avoid: fine cross-hatching, etching or engraving lines, hyper-detailed textures, realistic wrinkles or aged skin, sepia or muted vintage tones, photorealism, 3D render, anime or manga style, flat vector art; any text, letters, numbers, logos, signatures or watermarks (signs and books stay blank or pictorial); anything scary, violent or sad; an overall dark image (night scenes still glow with warm lamps, moonlight and stars).
-```
-
-## st-0335 — The Queer Feet → `st-0335.png`
-*Genre: mystery · Moment: Father Brown listening to the footsteps*
-
-```text
-Create a vertical 2:3 portrait illustration (1024 x 1536) for the cover of the children's story "The Queer Feet", based on the original public-domain book, in a fresh original design that does not resemble any film or animated version.
-Scene: In a small office near the front door of an elegant hotel, a small priest sits at a writing desk with his pen raised, his head tilted, listening carefully to footsteps in the long passage outside the half-open door.
-Characters: Father Brown, a short, round-faced English priest with a gentle, thoughtful face and round spectacles, in a black cassock, a wide black hat on the desk beside him and a large shabby umbrella leaning on his chair.
-Setting and props: An Edwardian London hotel: a wood-panelled office with a green-shaded lamp, pages of notes and an inkwell; through the door a polished passage with red carpet and lamps, the cloakroom counter with coats on hooks, and a silver fish fork with a pearl handle gleaming on a tray.
-Composition: main subject large and centred in the middle of the frame, faces clearly visible; keep heads and key objects away from the top and bottom 10% (the image will be cropped to 3:4); an umbrella, a brass coat stand and a potted fern in the lower foreground; the long glowing passage with a waiter in black hurrying far down it in the background; eye level.
-Light and colour: Evening lamplight; mahogany brown, deep red, warm gold and silver.
-Calibration note: use richly saturated, punchy sunny colours with strong warm contrast (never pale or washed-out pastel), confident medium-bold dark-brown cartoon outlines of even weight, smooth simplified surfaces, and keep all faces, heads, hats, and roofs well below the top 10% edge for safe 3:4 cropping.
-Style: a bright, cheerful children's storybook illustration in a clean cartoon picture-book style. Every shape has a clear, smooth dark-brown outline of even weight; forms are simple and rounded; colours are smooth gouache-like fills with soft, simple shading and gentle highlights. Bright, saturated, sunny colours with high clarity and warm natural light. Characters are cute and friendly, with large expressive eyes, simple rounded faces, smooth skin and rosy cheeks. Medium level of detail: a handful of clear storytelling props, easy to read even as a small thumbnail, with an uncluttered background. Layered depth: leafy plants, flowers or small objects in the foreground, the main subject in the middle, a simple bright setting behind. Mood: cheerful, cozy and safe for children aged 4 and up. Full-bleed: the painting fills the whole canvas edge to edge, with no border, frame, vignette or white margin.
-Avoid: fine cross-hatching, etching or engraving lines, hyper-detailed textures, realistic wrinkles or aged skin, sepia or muted vintage tones, photorealism, 3D render, anime or manga style, flat vector art; any text, letters, numbers, logos, signatures or watermarks (signs and books stay blank or pictorial); anything scary, violent or sad; an overall dark image (night scenes still glow with warm lamps, moonlight and stars).
-```
-
-## st-0336 — The Flying Stars → `st-0336.png`
-*Genre: mystery · Moment: Father Brown and the clown in the snowy tree*
-
-```text
-Create a vertical 2:3 portrait illustration (1024 x 1536) for the cover of the children's story "The Flying Stars", based on the original public-domain book, in a fresh original design that does not resemble any film or animated version.
-Scene: On Christmas night in a snowy garden, a small priest stands in the moonlight and looks up with a gentle smile at a figure in a clown's costume sitting high in a tall tree, as three bright diamonds fall glittering toward the snow at his feet.
-Characters: Father Brown, a small round priest with a kind face, in a black cassock, black overcoat and round hat, holding an umbrella; Flambeau, a tall, slim man in baggy white clown clothes with big buttons and a white painted face, sitting thoughtfully on a branch.
-Setting and props: An Edwardian house in Putney with warm glowing windows, a Christmas wreath on the door, a snowy garden wall, footprints in the snow, a holly bush, the three diamonds sparkling like stars.
-Composition: main subject large and centred in the middle of the frame, faces clearly visible; keep heads and key objects away from the top and bottom 10% (the image will be cropped to 3:4); snowy holly, a robin and frosted grass in the lower foreground; the bright house windows and a sky full of stars in the background; slightly low view looking up toward the tree.
-Light and colour: Moonlit night warmed by golden window light; snowy blue, white, holly red and gold.
-Calibration note: use richly saturated, punchy sunny colours with strong warm contrast (never pale or washed-out pastel), confident medium-bold dark-brown cartoon outlines of even weight, smooth simplified surfaces, and keep all faces, heads, hats, and roofs well below the top 10% edge for safe 3:4 cropping.
-Style: a bright, cheerful children's storybook illustration in a clean cartoon picture-book style. Every shape has a clear, smooth dark-brown outline of even weight; forms are simple and rounded; colours are smooth gouache-like fills with soft, simple shading and gentle highlights. Bright, saturated, sunny colours with high clarity and warm natural light. Characters are cute and friendly, with large expressive eyes, simple rounded faces, smooth skin and rosy cheeks. Medium level of detail: a handful of clear storytelling props, easy to read even as a small thumbnail, with an uncluttered background. Layered depth: leafy plants, flowers or small objects in the foreground, the main subject in the middle, a simple bright setting behind. Mood: cheerful, cozy and safe for children aged 4 and up. Full-bleed: the painting fills the whole canvas edge to edge, with no border, frame, vignette or white margin.
-Avoid: fine cross-hatching, etching or engraving lines, hyper-detailed textures, realistic wrinkles or aged skin, sepia or muted vintage tones, photorealism, 3D render, anime or manga style, flat vector art; any text, letters, numbers, logos, signatures or watermarks (signs and books stay blank or pictorial); anything scary, violent or sad; an overall dark image (night scenes still glow with warm lamps, moonlight and stars).
-```
-
 ## st-0338 — The Stolen Bacillus → `st-0338.png`
 *Genre: mystery · Moment: the comic three-cab chase through London*
 
@@ -85,51 +25,6 @@ Characters: The Bacteriologist, a slim middle-aged man with spectacles and untid
 Setting and props: Victorian London: cobbled street, three black hansom cabs and trotting horses, a flower seller with violets, a newspaper boy, a policeman smiling, shop fronts with awnings, Waterloo Bridge ahead.
 Composition: main subject large and centred in the middle of the frame, faces clearly visible; keep heads and key objects away from the top and bottom 10% (the image will be cropped to 3:4); a basket of flowers and wet cobbles in the lower foreground; the bridge and the river with steam boats in the background; eye level.
 Light and colour: Cool, bright afternoon with warm sun breaking through; grey-blue, cab black, violet and warm brick.
-Calibration note: use richly saturated, punchy sunny colours with strong warm contrast (never pale or washed-out pastel), confident medium-bold dark-brown cartoon outlines of even weight, smooth simplified surfaces, and keep all faces, heads, hats, and roofs well below the top 10% edge for safe 3:4 cropping.
-Style: a bright, cheerful children's storybook illustration in a clean cartoon picture-book style. Every shape has a clear, smooth dark-brown outline of even weight; forms are simple and rounded; colours are smooth gouache-like fills with soft, simple shading and gentle highlights. Bright, saturated, sunny colours with high clarity and warm natural light. Characters are cute and friendly, with large expressive eyes, simple rounded faces, smooth skin and rosy cheeks. Medium level of detail: a handful of clear storytelling props, easy to read even as a small thumbnail, with an uncluttered background. Layered depth: leafy plants, flowers or small objects in the foreground, the main subject in the middle, a simple bright setting behind. Mood: cheerful, cozy and safe for children aged 4 and up. Full-bleed: the painting fills the whole canvas edge to edge, with no border, frame, vignette or white margin.
-Avoid: fine cross-hatching, etching or engraving lines, hyper-detailed textures, realistic wrinkles or aged skin, sepia or muted vintage tones, photorealism, 3D render, anime or manga style, flat vector art; any text, letters, numbers, logos, signatures or watermarks (signs and books stay blank or pictorial); anything scary, violent or sad; an overall dark image (night scenes still glow with warm lamps, moonlight and stars).
-```
-
-## st-0341 — Northanger Abbey → `st-0341.png`
-*Genre: romance · Moment: Catherine opening the old chest*
-
-```text
-Create a vertical 2:3 portrait illustration (1024 x 1536) for the cover of the children's story "Northanger Abbey", based on the original public-domain book, in a fresh original design that does not resemble any film or animated version.
-Scene: In a large bedroom of an old abbey, a wide-eyed young woman holding a candle lifts the heavy lid of an old carved chest, expecting a terrible secret, and finds only a folded white bed cover inside; her face is part thrilled, part comic surprise.
-Characters: Catherine Morland, seventeen, with brown curls under a lace cap, in a white Regency nightgown and a pink shawl, holding a brass candlestick, her mouth a little open in surprise.
-Setting and props: Northanger Abbey: a tall gothic window, a four-poster bed with heavy curtains, the carved oak chest, a tall black cupboard, a pile of novels on a chair, wind moving the curtains.
-Composition: main subject large and centred in the middle of the frame, faces clearly visible; keep heads and key objects away from the top and bottom 10% (the image will be cropped to 3:4); a rug, a dropped slipper and a book of romance in the lower foreground; the gothic window with moonlit trees and stars in the background; eye level, slightly close.
-Light and colour: Warm candle glow with soft moonlight; golden amber, rose pink, deep green and moon blue.
-Calibration note: use richly saturated, punchy sunny colours with strong warm contrast (never pale or washed-out pastel), confident medium-bold dark-brown cartoon outlines of even weight, smooth simplified surfaces, and keep all faces, heads, hats, and roofs well below the top 10% edge for safe 3:4 cropping.
-Style: a bright, cheerful children's storybook illustration in a clean cartoon picture-book style. Every shape has a clear, smooth dark-brown outline of even weight; forms are simple and rounded; colours are smooth gouache-like fills with soft, simple shading and gentle highlights. Bright, saturated, sunny colours with high clarity and warm natural light. Characters are cute and friendly, with large expressive eyes, simple rounded faces, smooth skin and rosy cheeks. Medium level of detail: a handful of clear storytelling props, easy to read even as a small thumbnail, with an uncluttered background. Layered depth: leafy plants, flowers or small objects in the foreground, the main subject in the middle, a simple bright setting behind. Mood: cheerful, cozy and safe for children aged 4 and up. Full-bleed: the painting fills the whole canvas edge to edge, with no border, frame, vignette or white margin.
-Avoid: fine cross-hatching, etching or engraving lines, hyper-detailed textures, realistic wrinkles or aged skin, sepia or muted vintage tones, photorealism, 3D render, anime or manga style, flat vector art; any text, letters, numbers, logos, signatures or watermarks (signs and books stay blank or pictorial); anything scary, violent or sad; an overall dark image (night scenes still glow with warm lamps, moonlight and stars).
-```
-
-## st-0342 — The Courtship of Miles Standish → `st-0342.png`
-*Genre: romance · Moment: John Alden brings mayflowers to Priscilla*
-
-```text
-Create a vertical 2:3 portrait illustration (1024 x 1536) for the cover of the children's story "The Courtship of Miles Standish", based on the original public-domain book, in a fresh original design that does not resemble any film or animated version.
-Scene: In a simple timber house in early Plymouth, a young woman at her spinning wheel looks up with a warm smile, while a shy young man in the doorway holds out a bunch of spring mayflowers he picked for her.
-Characters: Priscilla, a young Pilgrim woman with chestnut hair under a white linen cap, in a grey wool dress with a white collar and apron, her hand on the wheel; John Alden, tall, quiet and thoughtful, with fair hair, in a brown doublet, white collar, breeches and a tall black hat in his hand, cheeks a little red.
-Setting and props: A 1620s settler's house of rough planks: a spinning wheel with wool, a stone fireplace with an iron pot, a wooden bench, a Bible on a shelf, a window with the sea and the small ship Mayflower in the harbour.
-Composition: main subject large and centred in the middle of the frame, faces clearly visible; keep heads and key objects away from the top and bottom 10% (the image will be cropped to 3:4); a basket of wool, a cat and spring flowers by the door in the lower foreground; the sunny doorway, a green field and the sea in the background; eye level.
-Light and colour: Fresh spring sunlight through the door; soft grey, cream, sea blue and mayflower pink.
-Calibration note: use richly saturated, punchy sunny colours with strong warm contrast (never pale or washed-out pastel), confident medium-bold dark-brown cartoon outlines of even weight, smooth simplified surfaces, and keep all faces, heads, hats, and roofs well below the top 10% edge for safe 3:4 cropping.
-Style: a bright, cheerful children's storybook illustration in a clean cartoon picture-book style. Every shape has a clear, smooth dark-brown outline of even weight; forms are simple and rounded; colours are smooth gouache-like fills with soft, simple shading and gentle highlights. Bright, saturated, sunny colours with high clarity and warm natural light. Characters are cute and friendly, with large expressive eyes, simple rounded faces, smooth skin and rosy cheeks. Medium level of detail: a handful of clear storytelling props, easy to read even as a small thumbnail, with an uncluttered background. Layered depth: leafy plants, flowers or small objects in the foreground, the main subject in the middle, a simple bright setting behind. Mood: cheerful, cozy and safe for children aged 4 and up. Full-bleed: the painting fills the whole canvas edge to edge, with no border, frame, vignette or white margin.
-Avoid: fine cross-hatching, etching or engraving lines, hyper-detailed textures, realistic wrinkles or aged skin, sepia or muted vintage tones, photorealism, 3D render, anime or manga style, flat vector art; any text, letters, numbers, logos, signatures or watermarks (signs and books stay blank or pictorial); anything scary, violent or sad; an overall dark image (night scenes still glow with warm lamps, moonlight and stars).
-```
-
-## st-0345 — Hans Brinker and the Silver Skates → `st-0345.png`
-*Genre: daily · Moment: Hans and Gretel skating on the canal*
-
-```text
-Create a vertical 2:3 portrait illustration (1024 x 1536) for the cover of the children's story "Hans Brinker and the Silver Skates", based on the original public-domain book, in a fresh original design that does not resemble any film or animated version.
-Scene: On a bright winter afternoon, a poor Dutch boy and his younger sister skate hand in hand along a frozen canal on their homemade wooden skates, cheeks red, laughing.
-Characters: Hans, fifteen, tall and thin, with fair hair, in a patched brown jacket, a knitted cap and scarf; Gretel, twelve, with fair braids, in a red knitted cap, a blue patched coat and a long skirt; both wear wooden skates tied with leather straps.
-Setting and props: Holland around 1850: a frozen canal with brick houses with stepped gables, windmills, bare willow trees, a small bridge, other skaters, a sledge and a stall selling hot drinks.
-Composition: main subject large and centred in the middle of the frame, faces clearly visible; keep heads and key objects away from the top and bottom 10% (the image will be cropped to 3:4); snowy reeds and a wooden boat frozen in the ice in the lower foreground; windmills and a church tower in the background; eye level.
-Light and colour: Low golden winter sun; ice blue, rosy pink, red and warm brick.
 Calibration note: use richly saturated, punchy sunny colours with strong warm contrast (never pale or washed-out pastel), confident medium-bold dark-brown cartoon outlines of even weight, smooth simplified surfaces, and keep all faces, heads, hats, and roofs well below the top 10% edge for safe 3:4 cropping.
 Style: a bright, cheerful children's storybook illustration in a clean cartoon picture-book style. Every shape has a clear, smooth dark-brown outline of even weight; forms are simple and rounded; colours are smooth gouache-like fills with soft, simple shading and gentle highlights. Bright, saturated, sunny colours with high clarity and warm natural light. Characters are cute and friendly, with large expressive eyes, simple rounded faces, smooth skin and rosy cheeks. Medium level of detail: a handful of clear storytelling props, easy to read even as a small thumbnail, with an uncluttered background. Layered depth: leafy plants, flowers or small objects in the foreground, the main subject in the middle, a simple bright setting behind. Mood: cheerful, cozy and safe for children aged 4 and up. Full-bleed: the painting fills the whole canvas edge to edge, with no border, frame, vignette or white margin.
 Avoid: fine cross-hatching, etching or engraving lines, hyper-detailed textures, realistic wrinkles or aged skin, sepia or muted vintage tones, photorealism, 3D render, anime or manga style, flat vector art; any text, letters, numbers, logos, signatures or watermarks (signs and books stay blank or pictorial); anything scary, violent or sad; an overall dark image (night scenes still glow with warm lamps, moonlight and stars).

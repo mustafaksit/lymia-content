@@ -55,3 +55,23 @@
 | `st-0343` | Little Lord Fauntleroy | **GEÇTİ (6/6)** | `content/v2/covers/st-0343-6691e02e.webp` (162 KB) |
 
 **Toplam durum:** 15/50 kapak tamamlandı (7 yayında, 8 kuyrukta `hazır`), 35 kapak kaldı.
+
+
+## Dalga 3 Denetimi (25 Aralık 2026)
+
+Bağımsız temiz-bağlamlı Kapak Denetçileri (`034167b2`, `fe734c28`, `569568dc`, `a56ec035`) tarafından `900x1200` (3:4) kırpılmış WebP görseller `content/v2/covers/st-0273-b429f5d1.webp` referansına karşı 6 ölçütle incelendi. Kanıt şeridi: `qa/otomasyon/covers-audit-sheet-3.webp`.
+
+| Kimlik | Başlık | Deneme | Karar | İçe Alınan Dosya | Not |
+|---|---|---|---|---|---|
+| `st-0330` | The Ebony Horse | 1/3 | GEÇTİ (6/6) | `st-0330-071c8bbc.webp` | 6/6 temiz |
+| `st-0334` | The Stolen White Elephant | 1/3 | GEÇTİ (6/6) | `st-0334-cdcc287e.webp` | 6/6 temiz |
+| `st-0335` | The Queer Feet | 2/3 | GEÇTİ (6/6) | `st-0335-85e2b95d.webp` | 1. deneme dev çatal/mini portmanto nedeniyle reddedildi; 2. deneme 6/6 |
+| `st-0336` | The Flying Stars | 2/3 | GEÇTİ (6/6) | `st-0336-1182d1e3.webp` | 1. deneme tek eldiven hatası nedeniyle reddedildi; 2. deneme 6/6 |
+| `st-0338` | The Stolen Bacillus | 2/3 | KALDI | alınmadı | 1. deneme 1920'ler otomobil/direksiyon; 2. deneme ters takip yönü ve gömülü at başı. Dalga 4'te 3. deneme yapılacak |
+| `st-0341` | Northanger Abbey | 1/3 | GEÇTİ (6/6) | `st-0341-7ccf9f56.webp` | 6/6 temiz |
+| `st-0342` | The Courtship of Miles Standish | 1/3 | GEÇTİ (6/6) | `st-0342-a927c2d4.webp` | 6/6 temiz |
+| `st-0345` | Hans Brinker and the Silver Skates | 1/3 | GEÇTİ (6/6) | `st-0345-3a6ae71e.webp` | 6/6 temiz |
+| `st-0346` | What Katy Did | 1/3 | KALDI | alınmadı | 1. deneme sağdaki çocukta eksik ikinci bacak. Dalga 4'te 2. deneme yapılacak |
+
+- **Sonuç:** 7 yeni kapak içe alındı (`hazır=15`, `yayında=7`, `kapak bekliyor=28`, `lastPublishedWeek=2026-W52`).
+- **Kota:** `st-0347` çağrısında 429 (`4h51m55s` reset, ~16:27 TSİ) görüldü; Dalga 4 16:40 TSİ için zamanlandı.
