@@ -75,3 +75,21 @@ Bağımsız temiz-bağlamlı Kapak Denetçileri (`034167b2`, `fe734c28`, `569568
 
 - **Sonuç:** 7 yeni kapak içe alındı (`hazır=15`, `yayında=7`, `kapak bekliyor=28`, `lastPublishedWeek=2026-W52`).
 - **Kota:** `st-0347` çağrısında 429 (`4h51m55s` reset, ~16:27 TSİ) görüldü; Dalga 4 16:40 TSİ için zamanlandı.
+
+
+## Dalga 4 Denetimi (25–26 Aralık 2026)
+
+Bağımsız temiz-bağlamlı Kapak Denetçileri (`e11e8aad`, `4c59ef18`, `16bb0e5a`) tarafından `900x1200` (3:4) kırpılmış WebP görseller `content/v2/covers/st-0273-b429f5d1.webp` referansına karşı 6 ölçütle incelendi. Kanıt şeridi: `qa/otomasyon/covers-audit-sheet-4.webp`.
+
+| Kimlik | Başlık | Deneme | Karar | İçe Alınan Dosya | Not |
+|---|---|---|---|---|---|
+| `st-0338` | The Stolen Bacillus | 3/3 | KALDI (limit doldu) | alınmadı | 3. denemede de kovalamaca yönü ters, 2. bacak eksik ve sağda polis kesik. Kural gereği 3/3 sonrası içe alınmadı, kuyruk sonuna not düşüldü (yeni/basit tek-fayton sahne tasarımı gerekir) |
+| `st-0346` | What Katy Did | 2/3 | GEÇTİ (6/6) | `st-0346-9e121b71.webp` | 2. denemede 6 çocuğun da ayak/bacak anatomisi ve tüm ölçütler 6/6 temiz |
+| `st-0347` | Silas Marner | 1/3 | GEÇTİ (6/6) | `st-0347-9f51d3b8.webp` | 6/6 temiz |
+| `st-0348` | Five Little Peppers and How They Grew | 2/3 | KALDI | alınmadı | 1. deneme sıcak soba üstü el + fırın içi alev; 2. deneme sobada fazladan 2. yan kapak. Prompt temizlendi, Dalga 5'te son 3. deneme yapılacak |
+| `st-0350` | Mrs. Wiggs of the Cabbage Patch | 1/3 | GEÇTİ (6/6) | `st-0350-9cd33c15.webp` | 6/6 temiz |
+| `st-0351` | In the Abyss | 1/3 | GEÇTİ (6/6) | `st-0351-711546ac.webp` | 6/6 temiz |
+| `st-0352` | The Magic Shop | 1/3 | GEÇTİ (6/6) | `st-0352-6a3a3a09.webp` | 6/6 temiz |
+
+- **Sonuç:** 5 yeni kapak içe alındı (`hazır=20`, `yayında=7`, `kapak bekliyor=23`, `lastPublishedWeek=2026-W52`).
+- **Not:** `st-0349` geçici HTTP 503, `st-0353` uyku kesintisi nedeniyle zaman aşımına uğradı; Dalga 5 (26 Aralık 20:00 TSİ) sırasıyla devam edecek.
