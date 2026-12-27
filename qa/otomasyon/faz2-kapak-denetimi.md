@@ -93,3 +93,23 @@ Bağımsız temiz-bağlamlı Kapak Denetçileri (`e11e8aad`, `4c59ef18`, `16bb0e
 
 - **Sonuç:** 5 yeni kapak içe alındı (`hazır=20`, `yayında=7`, `kapak bekliyor=23`, `lastPublishedWeek=2026-W52`).
 - **Not:** `st-0349` geçici HTTP 503, `st-0353` uyku kesintisi nedeniyle zaman aşımına uğradı; Dalga 5 (26 Aralık 20:00 TSİ) sırasıyla devam edecek.
+
+
+## Dalga 5 Denetimi (27 Aralık 2026)
+
+Bağımsız temiz-bağlamlı Kapak Denetçileri (`c800a8f4`, `9e6d4c17`, `84dd4b38`, `60b5119a`, `adfb37b2`, `0550bf99`, `def26f46`) tarafından `900x1200` (3:4) kırpılmış WebP görseller `content/v2/covers/st-0273-b429f5d1.webp` referansına karşı 6 ölçütle incelendi. Kanıt şeridi: `qa/otomasyon/covers-audit-sheet-5.webp`.
+
+| Kimlik | Başlık | Deneme | Karar | İçe Alınan Dosya | Not |
+|---|---|---|---|---|---|
+| `st-0348` | Five Little Peppers and How They Grew | 3/3 | GEÇTİ (6/6) | `st-0348-*.webp` | 3. denemede tek ön fırın kapağı ve soba fiziği 6/6 temiz |
+| `st-0349` | The Story of the Treasure Seekers | 1/3 | GEÇTİ (6/6) | `st-0349-*.webp` | 6/6 temiz |
+| `st-0353` | The Truth About Pyecraft | 2/3 | GEÇTİ (6/6) | `st-0353-*.webp` | 1. deneme kopuk kol; 2. deneme 6/6 temiz |
+| `st-0354` | Doctor Ox's Experiment | 1/3 | GEÇTİ (6/6) | `st-0354-*.webp` | 6/6 temiz |
+| `st-0355` | Off on a Comet | 1/3 | GEÇTİ (6/6) | `st-0355-*.webp` | 6/6 temiz |
+| `st-0356` | The Clock That Went Backward | 2/3 | GEÇTİ (6/6) | `st-0356-*.webp` | 1. deneme fazladan 4 parmak; 2. deneme 6/6 temiz (rakamsız kadran) |
+| `st-0357` | Gulliver and the Flying Island | 1/3 | GEÇTİ (6/6) | `st-0357-*.webp` | 6/6 temiz |
+| `st-0358` | Daedalus and Icarus | 3/3 | GEÇTİ (6/6) | `st-0358-*.webp` | 1. deneme İngiliz anahtarı, 2. deneme kanat Z-sırası; 3. deneme 6/6 temiz |
+| `st-0359` | Baucis and Philemon | 1/3 | GEÇTİ (6/6) | `st-0359-*.webp` | 6/6 temiz |
+| `st-0360` | Persephone and the Pomegranate | 1/3 | GEÇTİ (6/6) | `st-0360-*.webp` | 6/6 temiz |
+
+- **Sonuç:** 10 yeni kapak içe alındı (`hazır=30`, `yayında=7`, `kapak bekliyor=13`, `lastPublishedWeek=2026-W52`). Kalan 12 uygun hikaye (`st-0361`–`st-0372`; `st-0338` 3/3 limitli) için Dalga 6 zamanlandı.
