@@ -131,3 +131,17 @@ Referans: `content/v2/covers/st-0273-b429f5d1.webp` | 3:4 (`900x1200`) denetim t
 | `st-0368` | Diamonds and Toads | 1/3 | GEÇTİ (6/6) | `content/v2/covers/st-0368-ba10cd4e.webp` |
 
 - **Sonuç:** 8 yeni kapak içe alındı (`hazır=38`, `yayında=7`, `kapak bekliyor=5`, `lastPublishedWeek=2026-W52`). Kalan 4 uygun hikaye (`st-0369`–`st-0372`; `st-0338` 3/3 limitli) devam ediyor.
+
+
+## Dalga 6b (28 Aralık 2026 — son 4 uygun kapak: `st-0369`–`st-0372`, 4/4 GEÇTİ)
+
+3:4 (`900x1200`) tam 12'li Dalga 6 tablosu: `qa/otomasyon/covers-audit-sheet-6.webp`
+
+| ID | Başlık | Deneme | Denetçi Sonucu | İçe Alınan Dosya |
+|---|---|---|---|---|
+| `st-0369` | Ricky of the Tuft | 1/3 | GEÇTİ (6/6) | `content/v2/covers/st-0369-ab9132f1.webp` |
+| `st-0370` | The Bamboo Cutter's Daughter | 1/3 | GEÇTİ (6/6) | `content/v2/covers/st-0370-2c849553.webp` |
+| `st-0371` | Nasreddin Hodja and the Borrowed Pot | 2/3 (1. deneme kulp çevresinde el çakışması nedeniyle reddedildi) | GEÇTİ (6/6) | `content/v2/covers/st-0371-83bc9130.webp` |
+| `st-0372` | The Frog Princess | 1/3 | GEÇTİ (6/6) | `content/v2/covers/st-0372-281db034.webp` |
+
+- **Dalga 6 Toplam Sonuç:** 12/12 uygun kapak (`st-0361`–`st-0372`) 6/6 denetimden geçerek içe alındı. Kuyruk son durumu: `toplam=50`, `yayında=7`, `hazır=42` (6 haftalık stok!), `kapak bekliyor=1` (yalnızca 3/3 limitli `st-0338`, yeni otomatik tur gerekmiyor), `lastPublishedWeek=2026-W52`.
