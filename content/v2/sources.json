@@ -2567,6 +2567,110 @@
       ],
       "fourPlus": "Kurbağa derisinin yakılması korunur. Koşçey'in ölümü 'iğne kırıldı, Koşçey yok oldu' masalsı ve kansız. Baba Yaga yardımsever, korkutmayan. Uygun.",
       "batch": "classics-batch-03"
+    },
+    "st-0373": {
+      "title": "The King of the Golden River",
+      "work": "The King of the Golden River, or The Black Brothers",
+      "author": "John Ruskin",
+      "year": 1851,
+      "sourceUrl": "https://www.gutenberg.org/ebooks/701",
+      "sourceTextFile": "qa/otomasyon/kalite-denemesi-2/sources/st-0373-source.txt",
+      "genre": "classic",
+      "episode": "Hazine Vadisi'nde yaşayan iki bencil ağabey Hans ve Schwartz, küçük kardeşleri Gluck'a kötü davranır ve fırtınalı bir gecede kapıya gelen yaşlı gezgini (Güneybatı Rüzgârı) kovar. Gezginin öfkesiyle vadi kurur ve çoraklaşır. Altın Irmak'ın küçük kralı Gluck'a nehrin kaynağına üç damla temiz su dökülürse nehrin altına döneceğini söyler. Bencil ağabeyler yolda susuz canlılara su vermedikleri için taşa dönüşür; Gluck ise elindeki tüm suyu yaşlı bir adama, bir çocuğa ve susamış bir köpeğe paylaşır, kalan son damlaları ırmağa bırakınca vadi yeniden yemyeşil bereketine kavuşur.",
+      "names": [
+        "Gluck",
+        "Hans",
+        "Schwartz",
+        "Treasure Valley",
+        "Stiria",
+        "South-West Wind",
+        "Golden River",
+        "Black Brothers"
+      ],
+      "keyTerms": [
+        "valley",
+        "river",
+        "mug",
+        "water",
+        "wind"
+      ],
+      "fourPlus": "Ağabeylerin sertliği fiziksel darp olmadan bencil emirlerle anlatılır. Taşa dönüşme masalsı bir sonuçtur, korkutucu betimleme yapılmaz. 4+ uygun.",
+      "batch": "auto-batch-04"
+    },
+    "st-0374": {
+      "title": "The Six Napoleons",
+      "work": "The Return of Sherlock Holmes: The Adventure of the Six Napoleons",
+      "author": "Arthur Conan Doyle",
+      "year": 1904,
+      "sourceUrl": "https://www.gutenberg.org/ebooks/108",
+      "sourceTextFile": "qa/otomasyon/kalite-denemesi-2/sources/st-0374-source.txt",
+      "genre": "mystery",
+      "episode": "Müfettiş Lestrade, Londra'nın farklı semtlerinde yalnızca aynı kalıptan dökülmüş ucuz alçı Napolyon büstlerini kıran gizemli bir hırsızdan söz edince Sherlock Holmes hemen ilgilenir. Holmes ve Doktor Watson, büstlerin aynı atölyede üretildiğini ve altı adet satıldığını iz sürerek bulur. Hırsız Beppo'nun yıllar önce çalınan ünlü siyah Borgia incisini polis takibindeyken ıslak alçı kalıplardan birine sakladığını anlayan Holmes, kalan son büstü satın alır ve kırınca kayıp siyah inci ortaya çıkar.",
+      "names": [
+        "Sherlock Holmes",
+        "Holmes",
+        "Doctor Watson",
+        "Watson",
+        "Inspector Lestrade",
+        "Lestrade",
+        "Beppo",
+        "Napoleon",
+        "London",
+        "Morse Hudson",
+        "Barnicot",
+        "Harker",
+        "Gelder",
+        "Sandeford",
+        "Borgia",
+        "Reading",
+        "Chiswick"
+      ],
+      "keyTerms": [
+        "statue",
+        "pearl",
+        "plaster",
+        "clue",
+        "shop"
+      ],
+      "fourPlus": "ZORUNLU 4+ yumuşatma: Kaynaktaki bıçaklama/cinayet olayı KESİNLİKLE YOK; hikaye tamamen alçı heykellerin kırılması, kayıp siyah incinin izinin sürülmesi ve hırsızın yakalanması üzerine kurulu saf bir dedektif gizemidir.",
+      "batch": "auto-batch-04"
+    },
+    "st-0375": {
+      "title": "The Importance of Being Earnest",
+      "work": "The Importance of Being Earnest",
+      "author": "Oscar Wilde",
+      "year": 1895,
+      "sourceUrl": "https://www.gutenberg.org/ebooks/844",
+      "sourceTextFile": "qa/otomasyon/kalite-denemesi-2/sources/st-0375-source.txt",
+      "genre": "romance",
+      "episode": "Taşrada Jack, Londra'da ise Ernest adını kullanan Jack Worthing, bu isme bayılan Gwendolen ile evlenmek ister. Yakın arkadaşı Algernon ise Jack'in taşradaki evine gidip kendini 'Ernest' olarak tanıtınca genç Cecily'nin kalbini kazanır. Gwendolen ve Cecily aynı bahçede karşılaşıp ikisinin de aynı 'Ernest' ile nişanlı olduğunu sanınca eğlenceli bir karışıklık çıkar. Eski bir siyah el çantasının ve unutulmuş bir bebek hikâyesinin çözülmesiyle Jack'in gerçek adının zaten Ernest olduğu anlaşılır ve herkes gülerek barışır.",
+      "names": [
+        "Jack Worthing",
+        "Jack",
+        "Ernest",
+        "Algernon Moncrieff",
+        "Algernon",
+        "Gwendolen Fairfax",
+        "Gwendolen",
+        "Cecily Cardew",
+        "Cecily",
+        "Lady Bracknell",
+        "Miss Prism",
+        "Chasuble",
+        "Bunbury",
+        "London",
+        "Hertfordshire",
+        "Victoria Station"
+      ],
+      "keyTerms": [
+        "name",
+        "handbag",
+        "diary",
+        "muffins",
+        "garden"
+      ],
+      "fourPlus": "Tamamen neşeli ve zarif söz oyunlarına dayalı romantik komedi; alkol veya yetişkin iması yok, çay ve kek sohbetleri ön planda. 4+ tamamen uygun.",
+      "batch": "auto-batch-04"
     }
   }
 }

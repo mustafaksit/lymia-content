@@ -1,6 +1,6 @@
 {
   "_doc": "1929 oncesi dogrulanmis kamu mali (public domain) ve anonim halk hikayesi aday havuzu. Ulke bazli telif istisnasi (Peter Pan / UK GOSH, Winnie-the-Pooh vb.) icermez; tum yazarlar 1950 oncesi vefat etmis veya anonimdir. Mevcut 300 hikaye ile sifir cakisma.",
-  "updatedAt": "2026-12-24",
+  "updatedAt": "2026-12-28",
   "candidates": [
     {
       "title": "The Snowman",
@@ -85,30 +85,6 @@
         "prize"
       ],
       "fourPlus": "ZORUNLU 4+ yumuşatma: Kaybeden taliplerin idam edilmesi YOK; kaybedenler yalnız yarıştan elenip evlerine döner. Sonraki aslana dönüşme laneti atlanır, hikaye yarışın adil ve neşeli sonucuyla biter."
-    },
-    {
-      "title": "The King of the Golden River",
-      "work": "The King of the Golden River, or The Black Brothers",
-      "author": "John Ruskin",
-      "year": 1851,
-      "sourceUrl": "https://www.gutenberg.org/ebooks/701",
-      "genre": "classic",
-      "episode": "Hazine Vadisi'nde yaşayan iki bencil ağabey Hans ve Schwartz, küçük kardeşleri Gluck'a kötü davranır ve fırtınalı bir gecede kapıya gelen yaşlı gezgini (Güneybatı Rüzgârı) kovar. Gezginin öfkesiyle vadi kurur ve çoraklaşır. Altın Irmak'ın küçük kralı Gluck'a nehrin kaynağına üç damla temiz su dökülürse nehrin altına döneceğini söyler. Bencil ağabeyler yolda susuz canlılara su vermedikleri için taşa dönüşür; Gluck ise elindeki tüm suyu yaşlı bir adama, bir çocuğa ve susamış bir köpeğe paylaşır, kalan son damlaları ırmağa bırakınca vadi yeniden yemyeşil bereketine kavuşur.",
-      "names": [
-        "Gluck",
-        "Hans",
-        "Schwartz",
-        "Treasure Valley",
-        "Stiria"
-      ],
-      "keyTerms": [
-        "valley",
-        "river",
-        "mug",
-        "water",
-        "wind"
-      ],
-      "fourPlus": "Ağabeylerin sertliği fiziksel darp olmadan bencil emirlerle anlatılır. Taşa dönüşme masalsı bir sonuçtur, korkutucu betimleme yapılmaz. 4+ uygun."
     },
     {
       "title": "The Golden Bird",
@@ -303,33 +279,6 @@
       "fourPlus": "ZORUNLU 4+ yumuşatma: Scudder'ın bıçaklanarak öldürülmesi ve cinayet betimi YOK; Scudder casuslarca kaçırılıp ortadan kaybolur ve Hannay haksız suçlamayı temizlemek için şifreyi çözer. Silah/patlama şiddeti yok."
     },
     {
-      "title": "The Six Napoleons",
-      "work": "The Return of Sherlock Holmes: The Adventure of the Six Napoleons",
-      "author": "Arthur Conan Doyle",
-      "year": 1904,
-      "sourceUrl": "https://www.gutenberg.org/ebooks/108",
-      "genre": "mystery",
-      "episode": "Müfettiş Lestrade, Londra'nın farklı semtlerinde yalnızca aynı kalıptan dökülmüş ucuz alçı Napolyon büstlerini kıran gizemli bir hırsızdan söz edince Sherlock Holmes hemen ilgilenir. Holmes ve Doktor Watson, büstlerin aynı atölyede üretildiğini ve altı adet satıldığını iz sürerek bulur. Hırsız Beppo'nun yıllar önce çalınan ünlü siyah Borgia incisini polis takibindeyken ıslak alçı kalıplardan birine sakladığını anlayan Holmes, kalan son büstü satın alır ve kırınca kayıp siyah inci ortaya çıkar.",
-      "names": [
-        "Sherlock Holmes",
-        "Holmes",
-        "Doctor Watson",
-        "Watson",
-        "Inspector Lestrade",
-        "Beppo",
-        "Napoleon",
-        "London"
-      ],
-      "keyTerms": [
-        "statue",
-        "pearl",
-        "plaster",
-        "clue",
-        "shop"
-      ],
-      "fourPlus": "ZORUNLU 4+ yumuşatma: Kaynaktaki bıçaklama/cinayet olayı KESİNLİKLE YOK; hikaye tamamen alçı heykellerin kırılması, kayıp siyah incinin izinin sürülmesi ve hırsızın yakalanması üzerine kurulu saf bir dedektif gizemidir."
-    },
-    {
       "title": "The Dancing Men",
       "work": "The Return of Sherlock Holmes: The Adventure of the Dancing Men",
       "author": "Arthur Conan Doyle",
@@ -503,31 +452,6 @@
         "letter"
       ],
       "fourPlus": "ZORUNLU 4+ yumuşatma: Korku/yangın/yaralanma ve akıl hastalığı dehşeti YOK; konaktaki sır yalnız 'eski, bitmemiş bir evlilik sözü' ve 'kapalı üst kat odası' düzeyinde sakin ve gizemli anlatılır. Romantizm nazik ve 4+ uygun."
-    },
-    {
-      "title": "The Importance of Being Earnest",
-      "work": "The Importance of Being Earnest",
-      "author": "Oscar Wilde",
-      "year": 1895,
-      "sourceUrl": "https://www.gutenberg.org/ebooks/844",
-      "genre": "romance",
-      "episode": "Taşrada Jack, Londra'da ise Ernest adını kullanan Jack Worthing, bu isme bayılan Gwendolen ile evlenmek ister. Yakın arkadaşı Algernon ise Jack'in taşradaki evine gidip kendini 'Ernest' olarak tanıtınca genç Cecily'nin kalbini kazanır. Gwendolen ve Cecily aynı bahçede karşılaşıp ikisinin de aynı 'Ernest' ile nişanlı olduğunu sanınca eğlenceli bir karışıklık çıkar. Eski bir siyah el çantasının ve unutulmuş bir bebek hikâyesinin çözülmesiyle Jack'in gerçek adının zaten Ernest olduğu anlaşılır ve herkes gülerek barışır.",
-      "names": [
-        "Jack Worthing",
-        "Algernon",
-        "Gwendolen",
-        "Cecily",
-        "Lady Bracknell",
-        "London"
-      ],
-      "keyTerms": [
-        "name",
-        "handbag",
-        "diary",
-        "muffins",
-        "garden"
-      ],
-      "fourPlus": "Tamamen neşeli ve zarif söz oyunlarına dayalı romantik komedi; alkol veya yetişkin iması yok, çay ve kek sohbetleri ön planda. 4+ tamamen uygun."
     },
     {
       "title": "From the Earth to the Moon",

@@ -1,0 +1,11 @@
+== st-0373 The King of the Golden River: KALDI
+   ok 1_schema
+   ok 2_detectors
+   XX 3_grammar (1)
+       - ATLANDI (--no-lt)
+   ok 4_profile
+   ok 4c_core_coverage
+   ok 4p_fourplus
+   ok 6_copyright
+   ok 7_duplicate
+   profil: A1 340w s6 z5.95 low0.0 ngsl0.9118 core0.9217 | A2 520w s9.0 z5.84 low0.0 ngsl0.9404 core0.9502 | B1 819w s12.0 z5.75 low0.0166 ngsl0.9011 core0.8969 | B2 1111w s15.5 z5.51 low0.0148 ngsl0.9442 core0.9398 | C1 1552w s22.0 z5.17 low0.1288 ngsl0.7938 core0.7778

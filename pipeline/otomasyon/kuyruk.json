@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28T15:17:37.953Z",
+  "updatedAt": "2026-12-28T15:44:05.076Z",
   "lastPublishedWeek": "2026-W52",
   "lastPublishedAt": "2026-12-24T12:15:49.783Z",
   "stories": [
@@ -649,6 +649,45 @@
       "cover": "covers/st-0372-281db034.webp",
       "audio": true,
       "audit": "50/50 gates + blind review PASS (r2)",
+      "publishedAt": null,
+      "publishedWeek": null,
+      "reason": null
+    },
+    {
+      "id": "st-0373",
+      "title": "The King of the Golden River",
+      "genre": "classic",
+      "author": "John Ruskin",
+      "status": "kapak bekliyor",
+      "cover": null,
+      "audio": true,
+      "audit": null,
+      "publishedAt": null,
+      "publishedWeek": null,
+      "reason": null
+    },
+    {
+      "id": "st-0374",
+      "title": "The Six Napoleons",
+      "genre": "mystery",
+      "author": "Arthur Conan Doyle",
+      "status": "kapak bekliyor",
+      "cover": null,
+      "audio": true,
+      "audit": null,
+      "publishedAt": null,
+      "publishedWeek": null,
+      "reason": null
+    },
+    {
+      "id": "st-0375",
+      "title": "The Importance of Being Earnest",
+      "genre": "romance",
+      "author": "Oscar Wilde",
+      "status": "kapak bekliyor",
+      "cover": null,
+      "audio": true,
+      "audit": null,
       "publishedAt": null,
       "publishedWeek": null,
       "reason": null

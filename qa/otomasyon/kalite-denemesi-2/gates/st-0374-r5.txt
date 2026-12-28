@@ -1,0 +1,14 @@
+== st-0374 The Six Napoleons: KALDI
+   XX 1_schema (1)
+       - index: zod=FAIL entry=MISSING
+   ok 2_detectors
+   XX 3_grammar (1)
+       - ATLANDI (--no-lt)
+   ok 4_profile
+   XX 4c_core_coverage (2)
+       - A1 cekirdek NGSL 0.9191 < 0.92; liste disi: police(2) strange(1) missing(1) quickly(1) picture(1) nearby(1) street(1) inside(1) manager(1) caught(1) dark(1) pounds(1) famous(1) stole(1) hid(1)
+       - A2 cekirdek NGSL 0.9484 < 0.95; liste disi: notebook(1) unusual(1) straight(1) upset(1) nearby(1) blamed(1) foolish(1) enemy(1) thief(1) careless(1) workshop(1) secret(1) warning(1) fence(1) climbed(1)
+   ok 4p_fourplus
+   ok 6_copyright
+   ok 7_duplicate
+   profil: A1 327w s6 z5.86 low0.0043 ngsl0.8777 core0.9191 | A2 515w s9.0 z5.86 low0.0025 ngsl0.9204 core0.9484 | B1 807w s12.0 z5.71 low0.0194 ngsl0.886 core0.9123 | B2 1127w s15.0 z5.59 low0.0142 ngsl0.9317 core0.9534 | C1 1540w s23.0 z5.2 low0.1057 ngsl0.8344 core0.8336

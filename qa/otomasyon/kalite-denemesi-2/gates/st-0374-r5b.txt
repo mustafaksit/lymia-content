@@ -1,0 +1,11 @@
+== st-0374 The Six Napoleons: KALDI
+   ok 1_schema
+   ok 2_detectors
+   XX 3_grammar (1)
+       - ATLANDI (--no-lt)
+   ok 4_profile
+   ok 4c_core_coverage
+   ok 4p_fourplus
+   ok 6_copyright
+   ok 7_duplicate
+   profil: A1 329w s6 z5.86 low0.0042 ngsl0.8845 core0.9283 | A2 515w s9.0 z5.86 low0.0025 ngsl0.9243 core0.9533 | B1 807w s12.0 z5.71 low0.0194 ngsl0.886 core0.9123 | B2 1127w s15.0 z5.59 low0.0142 ngsl0.9317 core0.9534 | C1 1540w s23.0 z5.2 low0.1057 ngsl0.8344 core0.8336

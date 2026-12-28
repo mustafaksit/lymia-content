@@ -1,0 +1,11 @@
+== st-0375 The Importance of Being Earnest: KALDI
+   ok 1_schema
+   ok 2_detectors
+   XX 3_grammar (1)
+       - ATLANDI (--no-lt)
+   ok 4_profile
+   ok 4c_core_coverage
+   ok 4p_fourplus
+   ok 6_copyright
+   ok 7_duplicate
+   profil: A1 328w s6 z5.98 low0.0 ngsl0.9238 core0.9378 | A2 502w s8 z5.79 low0.0027 ngsl0.9502 core0.9512 | B1 813w s12.0 z5.62 low0.0139 ngsl0.9483 core0.9504 | B2 1144w s16.0 z5.5 low0.0157 ngsl0.9528 core0.9527 | C1 1524w s23.0 z5.16 low0.112 ngsl0.8261 core0.8049
