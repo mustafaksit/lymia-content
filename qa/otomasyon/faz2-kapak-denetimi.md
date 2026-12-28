@@ -113,3 +113,21 @@ Bağımsız temiz-bağlamlı Kapak Denetçileri (`c800a8f4`, `9e6d4c17`, `84dd4b
 | `st-0360` | Persephone and the Pomegranate | 1/3 | GEÇTİ (6/6) | `st-0360-*.webp` | 6/6 temiz |
 
 - **Sonuç:** 10 yeni kapak içe alındı (`hazır=30`, `yayında=7`, `kapak bekliyor=13`, `lastPublishedWeek=2026-W52`). Kalan 12 uygun hikaye (`st-0361`–`st-0372`; `st-0338` 3/3 limitli) için Dalga 6 zamanlandı.
+
+
+## Dalga 6a (28 Aralık 2026 — 8 yeni kapak: `st-0361`–`st-0368`, ilk denemede 8/8 GEÇTİ)
+
+Referans: `content/v2/covers/st-0273-b429f5d1.webp` | 3:4 (`900x1200`) denetim tablosu: `qa/otomasyon/covers-audit-sheet-6.webp`
+
+| ID | Başlık | Deneme | Denetçi Sonucu | İçe Alınan Dosya |
+|---|---|---|---|---|
+| `st-0361` | Arachne the Weaver | 1/3 | GEÇTİ (6/6) | `content/v2/covers/st-0361-7fbb99ea.webp` |
+| `st-0362` | The Three Golden Apples | 1/3 | GEÇTİ (6/6) | `content/v2/covers/st-0362-8d673d1e.webp` |
+| `st-0363` | Hans in Luck | 1/3 | GEÇTİ (6/6) | `content/v2/covers/st-0363-f30dfabf.webp` |
+| `st-0364` | King Thrushbeard | 1/3 | GEÇTİ (6/6) | `content/v2/covers/st-0364-fc8801a3.webp` |
+| `st-0365` | The Swineherd | 1/3 | GEÇTİ (6/6) | `content/v2/covers/st-0365-7f4b83ee.webp` |
+| `st-0366` | The Shepherdess and the Chimney-Sweep | 1/3 | GEÇTİ (6/6) | `content/v2/covers/st-0366-9ac037d6.webp` |
+| `st-0367` | Clod Hans | 1/3 | GEÇTİ (6/6) | `content/v2/covers/st-0367-37639fd4.webp` |
+| `st-0368` | Diamonds and Toads | 1/3 | GEÇTİ (6/6) | `content/v2/covers/st-0368-ba10cd4e.webp` |
+
+- **Sonuç:** 8 yeni kapak içe alındı (`hazır=38`, `yayında=7`, `kapak bekliyor=5`, `lastPublishedWeek=2026-W52`). Kalan 4 uygun hikaye (`st-0369`–`st-0372`; `st-0338` 3/3 limitli) devam ediyor.
