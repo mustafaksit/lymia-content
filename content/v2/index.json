@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "contentVersion": 29,
-  "updatedAt": "2026-12-24",
+  "contentVersion": 30,
+  "updatedAt": "2026-12-29",
   "adConfig": {
     "adsEnabled": true,
     "nativeEveryNCards": 8,
@@ -7977,6 +7977,223 @@
       "cover": "covers/st-0331-9faa3f36.webp",
       "isNew": true,
       "order": 257
+    },
+    {
+      "id": "st-0323",
+      "slug": "the-swiss-family-robinson",
+      "title": "The Swiss Family Robinson",
+      "summary": "After a shipwreck, a father, a mother and their four sons build a new life on a lonely island.",
+      "genre": "adventure",
+      "levels": [
+        "A1",
+        "A2",
+        "B1",
+        "B2",
+        "C1"
+      ],
+      "wordCount": {
+        "A1": 324,
+        "A2": 498,
+        "B1": 828,
+        "B2": 1043,
+        "C1": 1382
+      },
+      "minutes": {
+        "A1": 3,
+        "A2": 4,
+        "B1": 6,
+        "B2": 8,
+        "C1": 11
+      },
+      "cover": "covers/st-0323-7164408e.webp",
+      "isNew": true,
+      "order": 258
+    },
+    {
+      "id": "st-0328",
+      "slug": "sadko-and-the-sea-king",
+      "title": "Sadko and the Sea King",
+      "summary": "A poor musician from Novgorod plays for the Sea King and goes on a long journey.",
+      "genre": "adventure",
+      "levels": [
+        "A1",
+        "A2",
+        "B1",
+        "B2",
+        "C1"
+      ],
+      "wordCount": {
+        "A1": 330,
+        "A2": 509,
+        "B1": 808,
+        "B2": 1039,
+        "C1": 1369
+      },
+      "minutes": {
+        "A1": 3,
+        "A2": 4,
+        "B1": 6,
+        "B2": 8,
+        "C1": 11
+      },
+      "cover": "covers/st-0328-e7127801.webp",
+      "isNew": true,
+      "order": 259
+    },
+    {
+      "id": "st-0332",
+      "slug": "a-case-of-identity",
+      "title": "A Case of Identity",
+      "summary": "A young woman asks Sherlock Holmes to find the man who vanished on their wedding morning.",
+      "genre": "mystery",
+      "levels": [
+        "A1",
+        "A2",
+        "B1",
+        "B2",
+        "C1"
+      ],
+      "wordCount": {
+        "A1": 328,
+        "A2": 520,
+        "B1": 812,
+        "B2": 1109,
+        "C1": 1497
+      },
+      "minutes": {
+        "A1": 3,
+        "A2": 4,
+        "B1": 6,
+        "B2": 9,
+        "C1": 12
+      },
+      "cover": "covers/st-0332-3f9094ca.webp",
+      "isNew": true,
+      "order": 260
+    },
+    {
+      "id": "st-0333",
+      "slug": "the-naval-treaty",
+      "title": "The Naval Treaty",
+      "summary": "A secret treaty disappears from a young clerk's desk, and Sherlock Holmes must find the thief.",
+      "genre": "mystery",
+      "levels": [
+        "A1",
+        "A2",
+        "B1",
+        "B2",
+        "C1"
+      ],
+      "wordCount": {
+        "A1": 330,
+        "A2": 512,
+        "B1": 774,
+        "B2": 1033,
+        "C1": 1420
+      },
+      "minutes": {
+        "A1": 3,
+        "A2": 4,
+        "B1": 6,
+        "B2": 8,
+        "C1": 11
+      },
+      "cover": "covers/st-0333-c53fc49a.webp",
+      "isNew": true,
+      "order": 261
+    },
+    {
+      "id": "st-0339",
+      "slug": "sense-and-sensibility",
+      "title": "Sense and Sensibility",
+      "summary": "Two very different sisters move to a small cottage and learn hard lessons about love.",
+      "genre": "romance",
+      "levels": [
+        "A1",
+        "A2",
+        "B1",
+        "B2",
+        "C1"
+      ],
+      "wordCount": {
+        "A1": 319,
+        "A2": 514,
+        "B1": 749,
+        "B2": 1020,
+        "C1": 1513
+      },
+      "minutes": {
+        "A1": 2,
+        "A2": 4,
+        "B1": 6,
+        "B2": 8,
+        "C1": 12
+      },
+      "cover": "covers/st-0339-505d99b0.webp",
+      "isNew": true,
+      "order": 262
+    },
+    {
+      "id": "st-0340",
+      "slug": "persuasion",
+      "title": "Persuasion",
+      "summary": "Years after a friend talks her out of marriage, Anne Elliot meets her lost love again.",
+      "genre": "romance",
+      "levels": [
+        "A1",
+        "A2",
+        "B1",
+        "B2",
+        "C1"
+      ],
+      "wordCount": {
+        "A1": 326,
+        "A2": 514,
+        "B1": 792,
+        "B2": 1079,
+        "C1": 1464
+      },
+      "minutes": {
+        "A1": 3,
+        "A2": 4,
+        "B1": 6,
+        "B2": 8,
+        "C1": 11
+      },
+      "cover": "covers/st-0340-687c4659.webp",
+      "isNew": true,
+      "order": 263
+    },
+    {
+      "id": "st-0343",
+      "slug": "little-lord-fauntleroy",
+      "title": "Little Lord Fauntleroy",
+      "summary": "A kind boy from New York learns that his cold grandfather is a rich English earl.",
+      "genre": "daily",
+      "levels": [
+        "A1",
+        "A2",
+        "B1",
+        "B2",
+        "C1"
+      ],
+      "wordCount": {
+        "A1": 334,
+        "A2": 531,
+        "B1": 771,
+        "B2": 1057,
+        "C1": 1517
+      },
+      "minutes": {
+        "A1": 3,
+        "A2": 4,
+        "B1": 6,
+        "B2": 8,
+        "C1": 12
+      },
+      "cover": "covers/st-0343-6691e02e.webp",
+      "isNew": true,
+      "order": 264
     }
   ]
 }
